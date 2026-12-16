@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Carta</title>
+<title>Remedia</title>
 <meta name="claude:search" content="Editor de cartas com memórias escondidas nas palavras. Você escreve a carta, arrasta fotos, músicas e vídeos, liga cada um a um trecho do texto e corta o pedaço da música ou do vídeo que toca. No fim baixa um único arquivo HTML que abre num envelope e toca as memórias quando a pessoa passa o mouse nas palavras marcadas. Parecido com um cartão de Natal multimídia.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -46,6 +46,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .size .warn{color:var(--accent)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts button{padding:10px 8px}
 .linkbtn{background:none;padding:0;min-height:0;font-weight:500;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+.fb{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px;margin-top:2px}
+.fbr{display:flex;flex-wrap:wrap;gap:6px}.fbr button{min-height:36px;padding:7px 12px;font-size:13px}.fbr button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fb textarea{width:100%;font:16px/1.4 var(--f-ui);padding:9px 11px;border:1px solid var(--line);border-radius:2px;background:var(--paper);color:var(--paper-ink);resize:vertical}
+.fbs{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fbm{font-size:13px;color:var(--muted)}.fbp{font-size:12px!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .priv{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .sline{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .card{background:var(--panel);border-radius:2px;padding:18px;display:grid;gap:14px;box-shadow:0 0 0 1px var(--line)}
@@ -100,6 +105,7 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
   <div class="size" id="size"></div>
   <div class="acts"><button class="ghost" id="btnPreview" type="button">Prévia</button><button class="primary" id="btnExport" type="button">Baixar carta</button></div>
   <p class="priv">Suas fotos, músicas e vídeos não saem do seu computador. O rascunho fica guardado só neste navegador; “Limpar carta” apaga tudo.</p>
+  <button type="button" class="linkbtn" id="fbOpen" hidden>Dar uma sugestão</button>
 </aside>
 
 <style>
@@ -876,13 +882,50 @@ async function exportLetter() {
   } catch (e) { toast('Algo deu errado ao montar a carta. Tente de novo.'); }
   finally { btn.disabled = false; btn.textContent = 'Baixar carta'; }
 }
+/* ---------- feedback ----------
+   Fill FEEDBACK with your Google Form's details to receive answers in your Google Sheet.
+   formId: the long id in the form's link (docs.google.com/forms/d/e/<formId>/viewform)
+   rating / text / info: the entry.NNNN ids of the three questions (from "Get pre-filled link"). */
+const FEEDBACK = { formId: '', rating: '', text: '', info: '' };
+const FEEDBACK_ON = !!(FEEDBACK.formId && FEEDBACK.text) && !window.claude;
+function feedbackHTML() {
+  if (!FEEDBACK_ON) return '';
+  return '<div class="fb" id="fb"><b>Como foi montar a carta?</b><div class="fbr" role="group" aria-label="Avaliação">' +
+    ['Amei', 'Gostei', 'Mais ou menos', 'Achei difícil'].map(t => '<button type="button" class="ghost" data-r="' + t + '">' + t + '</button>').join('') +
+    '</div><label class="sr" for="fbText">O que podemos melhorar?</label><textarea id="fbText" rows="3" maxlength="2000" placeholder="O que podemos melhorar? (opcional)"></textarea>' +
+    '<div class="fbs"><button type="button" class="primary" id="fbSend">Enviar sugestão</button><span id="fbMsg" class="fbm" role="status"></span></div>' +
+    '<p class="fbp">Mandamos só a sua resposta, o tipo de aparelho e quantas fotos, músicas e vídeos a carta tem. Nada do texto da carta nem das memórias.</p></div>';
+}
+function wireFeedback() {
+  const box = $('#fb'); if (!box) return;
+  let rating = '';
+  box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { rating = b.dataset.r; box.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  $('#fbSend').onclick = async () => {
+    const text = $('#fbText').value.trim(), msg = $('#fbMsg');
+    if (!rating && !text) { msg.textContent = 'Escolha uma opção ou escreva algo.'; return; }
+    const kinds = [...media.values()].reduce((a, m) => (a[m.kind] = (a[m.kind] || 0) + 1, a), {});
+    const info = (matchMedia('(hover: hover)').matches ? 'computador' : 'celular') + ' · fotos ' + (kinds.photo || 0) + ' · músicas ' + (kinds.music || 0) + ' · vídeos ' + (kinds.video || 0);
+    const body = new URLSearchParams();
+    if (FEEDBACK.rating) body.append(FEEDBACK.rating, rating);
+    body.append(FEEDBACK.text, text);
+    if (FEEDBACK.info) body.append(FEEDBACK.info, info);
+    $('#fbSend').disabled = true; msg.textContent = 'Enviando…';
+    try {
+      await fetch('https://docs.google.com/forms/d/e/' + FEEDBACK.formId + '/formResponse', { method: 'POST', mode: 'no-cors', body });
+      box.innerHTML = '<b>Valeu! Recebemos sua sugestão.</b>';
+    } catch (e) { $('#fbSend').disabled = false; msg.textContent = 'Não consegui enviar. Confira a internet e tente de novo.'; }
+  };
+}
+function openFeedback() { modal('<h3>Sugestões</h3>' + feedbackHTML(), [['Fechar', 'ghost']]); wireFeedback(); }
+
 function doneModal(name, size) {
   modal('<h3>Carta pronta</h3><p><b></b> · ' + mb(size) + '</p><ol class="how">' +
     '<li><b>Mande o arquivo</b> pelo WhatsApp (anexe como documento), ' + (size > 25 * 1048576 ? 'ou pelo Google Drive. Por e-mail não vai, passou de 25 MB.' : 'por e-mail ou pelo Google Drive.') + '</li>' +
     '<li><b>Peça para abrir no computador:</b> baixar o arquivo e dar dois cliques. Abre no navegador, sem instalar nada.</li>' +
     '<li><b>No celular</b> funciona em alguns aparelhos e em outros não. Se aparecer uma página em branco ou um envelope parado, é só abrir no computador.</li></ol>' +
-    '<p>A carta nunca pede senha nem oferece arquivo para baixar. Se alguém receber uma que peça, ela foi alterada.</p>');
+    '<p>A carta nunca pede senha nem oferece arquivo para baixar. Se alguém receber uma que peça, ela foi alterada.</p>' + feedbackHTML());
   $('#modalBox p b').textContent = name;
+  wireFeedback();
 }
 async function deliver(blob, name) {
   if (dlPromise) {
@@ -903,6 +946,7 @@ async function deliver(blob, name) {
   doneModal(name, blob.size);
 }
 $('#btnExport').addEventListener('click', exportLetter);
+if (FEEDBACK_ON) { $('#fbOpen').hidden = false; $('#fbOpen').addEventListener('click', openFeedback); }
 
 /* ---------- sample letter ---------- */
 function sampleSong() {
