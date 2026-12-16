@@ -970,7 +970,7 @@ function loadQR() { return qrLib || (qrLib = new Promise((res, rej) => { if (win
 function supportHTML(compact) {
   if (!SUPPORT_ON) return '';
   const head = '<div class="sh"><span class="kick">' + (compact ? 'Gostou?' : 'Apoie') + '</span><b>' + (compact ? 'Apoie o projeto' : 'Apoie o projeto') + '</b><p>O site é gratuito. Se ele fez alguém feliz, deixe uma contribuição de qualquer valor.</p></div>';
-  const abroad = ABROAD_ON && !compact ? '<p class="abroad">' + (PIX_ON ? 'Fora do Brasil? ' : '') + '<a href="' + esc(ABROAD_URL) + '" target="_blank" rel="noopener">Apoie pela Wise, em qualquer moeda ↗</a></p>' : '';
+  const abroad = ABROAD_ON ? '<p class="abroad"><a href="' + esc(ABROAD_URL) + '" target="_blank" rel="noopener">Apoie pela Wise, em qualquer moeda ↗</a></p>' : '';
   if (!PIX_ON) return '<div class="sup" id="sup">' + head + (ABROAD_ON ? '<p class="abroad"><a href="' + esc(ABROAD_URL) + '" target="_blank" rel="noopener">Apoie pela Wise, em qualquer moeda ↗</a></p>' : '') + '</div>';
   return '<div class="sup" id="sup">' + head +
     '<div class="seg" role="group" aria-label="Valor">' + [[0, 'Livre'], [5, 'R$ 5'], [10, 'R$ 10'], [20, 'R$ 20']].map(([v, t]) => '<button type="button" data-v="' + v + '"' + (v ? '' : ' aria-pressed="true"') + '>' + t + '</button>').join('') + '</div>' +
