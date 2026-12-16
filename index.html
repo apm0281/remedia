@@ -53,14 +53,35 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .abroad a{color:var(--ink);font-weight:600}
 .modal .box{max-height:calc(100vh - 32px);overflow:auto}
-.modal .box.wide{max-width:900px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px 32px;align-items:start}
-.modal .box.wide>h3,.modal .box.wide>.meta,.modal .box.wide>.row{grid-column:1/-1}
-.modal .dl,.modal .dr{display:grid;gap:12px}
-.modal .dr .fb{border-top:0;padding-top:0;margin:0}
-.modal .dr .pix{grid-template-columns:minmax(0,1fr)}
-.modal .dr .qr{max-width:220px;justify-self:center;width:100%}
-.modal .small{font-size:13px}
-@media (max-width:760px){.modal .box.wide{grid-template-columns:minmax(0,1fr)}.modal .dr{border-top:1px solid var(--line);padding-top:14px}}
+.modal .box.done{padding:28px}
+.modal .box.wide{max-width:860px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px 36px;align-items:stretch}
+.modal .box.wide>.row{grid-column:1/-1}
+.modal .dl{display:grid;gap:14px;align-content:start}
+.kick{font-size:12px;font-weight:600;color:var(--accent)}
+.done h3{font:400 34px/1.05 var(--f-disp);margin:0}
+.done .meta{font-size:13px;color:var(--muted)}.done .meta .file{color:var(--ink);font-weight:600}
+.steps{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:14px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:10px;counter-increment:s}
+.steps li::before{content:counter(s);grid-row:span 2;font:400 26px/1 var(--f-disp);color:var(--accent)}
+.steps b{font-size:15px;color:var(--ink)}.steps span{font-size:14px;color:var(--muted);line-height:1.45}
+.done .note{font-size:12.5px;color:var(--muted);border-left:2px solid var(--line);padding-left:10px;margin-top:2px}
+.modal .dr{background:var(--chip);padding:20px;display:grid;align-content:start}
+.sup{display:grid;gap:14px}
+.sh{display:grid;gap:4px}.sh b{font:400 24px/1.1 var(--f-disp);color:var(--ink)}.sh p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line)}
+.seg button{min-height:36px;padding:6px 4px;font-size:13px;font-weight:600;background:transparent;border-radius:0;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.qrcard{margin:0;background:#fff;padding:16px 16px 12px;display:grid;gap:10px;justify-items:center;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.qrcard .qr{width:100%;max-width:200px;padding:0;background:#fff}.qrcard .qr svg{display:block;width:100%;height:auto}
+.qrcard .qr svg path,.qrcard .qr svg rect[fill="black"]{fill:#2a1019}
+.qrcard figcaption{font-size:12.5px;color:#6b5560;text-align:center;line-height:1.4}.qrcard figcaption span{font-weight:700;color:#2a1019}
+.copy{display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink);border-radius:0;min-height:42px}
+.copy svg{width:16px;height:16px}
+.copy:hover{background:var(--ink);color:var(--bg)}
+.abroad{margin:0;font-size:13px;color:var(--muted)}.abroad a{color:var(--ink);font-weight:600}
+#pixCode{font-size:11px;word-break:break-all;background:var(--panel);padding:6px 8px;user-select:all}
+@media (max-width:760px){.modal .box.wide{grid-template-columns:minmax(0,1fr)}.modal .box.done{padding:20px}}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .pix{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
 @media (max-width:480px){.pix{grid-template-columns:minmax(0,1fr)}}
@@ -937,11 +958,14 @@ let qrLib = null;
 function loadQR() { return qrLib || (qrLib = new Promise((res, rej) => { if (window.qrcode) return res(window.qrcode); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = () => res(window.qrcode); sc.onerror = rej; document.head.appendChild(sc); })); }
 function supportHTML(compact) {
   if (!SUPPORT_ON) return '';
-  const abroad = ABROAD_ON ? '<p class="fbp abroad">' + (PIX_ON ? 'Fora do Brasil? ' : '') + '<a href="' + esc(ABROAD_URL) + '" target="_blank" rel="noopener">Apoie pela Wise, em qualquer moeda</a></p>' : '';
-  if (!PIX_ON) return '<div class="fb sup" id="sup"><b>' + (compact ? 'Gostou? Apoie o projeto' : 'Apoie o projeto') + '</b><p class="fbp">O site é gratuito. Se ele ajudou a fazer alguém feliz, dá para deixar uma contribuição de qualquer valor.</p>' + abroad + '</div>';
-  return '<div class="fb sup" id="sup"><b>' + (compact ? 'Gostou? Apoie o projeto' : 'Apoie o projeto') + '</b><p class="fbp">O site é gratuito. Se ele ajudou a fazer alguém feliz, dá para deixar uma contribuição por Pix, de qualquer valor.</p>' +
-    '<div class="fbr" role="group" aria-label="Valor">' + [[0, 'Você escolhe'], [5, 'R$ 5'], [10, 'R$ 10'], [20, 'R$ 20']].map(([v, t]) => '<button type="button" class="ghost" data-v="' + v + '"' + (v ? '' : ' aria-pressed="true"') + '>' + t + '</button>').join('') + '</div>' +
-    '<div class="pix" id="pixBox"><div class="qr" id="pixQR" aria-label="QR code do Pix"></div><div class="pxc"><span class="fbp">Leia o QR code no app do banco (ou tire um print), ou use o Pix copia e cola:</span><code id="pixCode"></code><button type="button" class="primary" id="pixCopy">Copiar código Pix</button><span class="fbm" id="pixMsg" role="status"></span></div></div>' + abroad + '</div>';
+  const head = '<div class="sh"><span class="kick">' + (compact ? 'Gostou?' : 'Apoie') + '</span><b>' + (compact ? 'Apoie o projeto' : 'Apoie o projeto') + '</b><p>O site é gratuito. Se ele fez alguém feliz, deixe uma contribuição de qualquer valor.</p></div>';
+  const abroad = ABROAD_ON ? '<p class="abroad">' + (PIX_ON ? 'Fora do Brasil? ' : '') + '<a href="' + esc(ABROAD_URL) + '" target="_blank" rel="noopener">Apoie pela Wise, em qualquer moeda ↗</a></p>' : '';
+  if (!PIX_ON) return '<div class="sup" id="sup">' + head + abroad + '</div>';
+  return '<div class="sup" id="sup">' + head +
+    '<div class="seg" role="group" aria-label="Valor">' + [[0, 'Livre'], [5, 'R$ 5'], [10, 'R$ 10'], [20, 'R$ 20']].map(([v, t]) => '<button type="button" data-v="' + v + '"' + (v ? '' : ' aria-pressed="true"') + '>' + t + '</button>').join('') + '</div>' +
+    '<figure class="qrcard"><div class="qr" id="pixQR" aria-label="QR code do Pix"></div><figcaption><span>Pix</span> · ' + esc(PIX.name) + '<br><small id="pixAmt">valor livre</small></figcaption></figure>' +
+    '<button type="button" class="copy" id="pixCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg><span>Copiar Pix copia e cola</span></button>' +
+    '<code id="pixCode" hidden></code><span class="fbm" id="pixMsg" role="status"></span>' + abroad + '</div>';
 }
 function wireSupport() {
   const box = $('#sup'); if (!box) return;
@@ -950,16 +974,16 @@ function wireSupport() {
   box.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => {
     box.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     const v = +b.dataset.v, code = pixCode(v);
-    $('#pixBox').hidden = false; $('#pixCode').textContent = code; $('#pixMsg').textContent = '';
+    $('#pixCode').textContent = code; $('#pixMsg').textContent = ''; $('#pixAmt').textContent = v ? 'R$ ' + v + ',00' : 'valor livre';
     track('support_amount', { value: v, currency: 'BRL' });
-    try { const qr = (await loadQR())(0, 'M'); qr.addData(code); qr.make(); $('#pixQR').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+    try { const qr = (await loadQR())(0, 'M'); qr.addData(code); qr.make(); $('#pixQR').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); }
     catch (e) { $('#pixQR').hidden = true; }
   });
   const first = box.querySelector('[data-v][aria-pressed="true"]'); if (first) first.click();
   $('#pixCopy').onclick = async () => {
     const code = $('#pixCode').textContent;
     try { await navigator.clipboard.writeText(code); $('#pixMsg').textContent = 'Copiado. Cole no app do banco, em Pix copia e cola.'; }
-    catch (e) { const r = document.createRange(); r.selectNodeContents($('#pixCode')); getSelection().removeAllRanges(); getSelection().addRange(r); $('#pixMsg').textContent = 'Código selecionado: copie com Ctrl+C.'; }
+    catch (e) { const c = $('#pixCode'); c.hidden = false; const r = document.createRange(); r.selectNodeContents(c); getSelection().removeAllRanges(); getSelection().addRange(r); $('#pixMsg').textContent = 'Código selecionado: copie com Ctrl+C.'; }
   };
 }
 function openSupport() { track('support_open'); modal('<h3>Apoiar</h3>' + supportHTML(false), [['Fechar', 'ghost']]); wireSupport(); }
@@ -995,13 +1019,16 @@ function wireFeedback() {
 function openFeedback() { modal('<h3>Sugestões</h3>' + feedbackHTML(), [['Fechar', 'ghost']]); wireFeedback(); }
 
 function doneModal(name, size) {
-  modal('<h3>Carta pronta</h3><p class="meta"><b></b> · ' + mb(size) + '</p><div class="dl"><ol class="how">' +
-    '<li><b>Mande o arquivo</b> pelo WhatsApp (anexe como documento), ' + (size > 25 * 1048576 ? 'ou pelo Google Drive. Por e-mail não vai, passou de 25 MB.' : 'por e-mail ou pelo Google Drive.') + '</li>' +
-    '<li><b>Peça para abrir no computador:</b> baixar o arquivo e dar dois cliques. Abre no navegador, sem instalar nada.</li>' +
-    '<li><b>No celular</b> funciona em alguns aparelhos e em outros não. Se aparecer uma página em branco ou um envelope parado, é só abrir no computador.</li></ol>' +
-    '<p class="small">A carta nunca pede senha nem oferece arquivo para baixar. Se alguém receber uma que peça, ela foi alterada.</p>' + feedbackHTML() + '</div>' + (SUPPORT_ON ? '<div class="dr">' + supportHTML(true) + '</div>' : ''));
-  if (SUPPORT_ON) $('#modalBox').classList.add('wide');
-  $('#modalBox p b').textContent = name;
+  const big = size > 25 * 1048576;
+  modal('<div class="dl"><span class="kick">Carta pronta</span><h3>Agora é só entregar</h3><p class="meta"><span class="file"></span> · ' + mb(size) + '</p>' +
+    '<ol class="steps">' +
+    '<li><b>Mande o arquivo</b><span>Pelo WhatsApp, como documento' + (big ? ', ou pelo Google Drive. Passou de 25 MB, então e-mail não vai.' : ', por e-mail ou pelo Google Drive.') + '</span></li>' +
+    '<li><b>Peça para abrir no computador</b><span>Baixar e dar dois cliques. Abre no navegador, sem instalar nada.</span></li>' +
+    '<li><b>No celular, depende do aparelho</b><span>Se aparecer uma página em branco ou o envelope não abrir, é só abrir no computador.</span></li></ol>' +
+    '<p class="note">A carta nunca pede senha nem oferece arquivo para baixar. Se pedir, ela foi alterada.</p>' + feedbackHTML() + '</div>' +
+    (SUPPORT_ON ? '<div class="dr">' + supportHTML(true) + '</div>' : ''), [['Fechar', 'ghost']]);
+  $('#modalBox').classList.add('done'); if (SUPPORT_ON) $('#modalBox').classList.add('wide');
+  $('#modalBox .file').textContent = name;
   wireFeedback(); wireSupport();
 }
 async function deliver(blob, name) {
