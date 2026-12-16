@@ -52,10 +52,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .fbs{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fbm{font-size:13px;color:var(--muted)}.fbp{font-size:12px!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .abroad a{color:var(--ink);font-weight:600}
+.modal .box{max-height:calc(100vh - 32px);overflow:auto}
+.modal .box.wide{max-width:900px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px 32px;align-items:start}
+.modal .box.wide>h3,.modal .box.wide>.meta,.modal .box.wide>.row{grid-column:1/-1}
+.modal .dl,.modal .dr{display:grid;gap:12px}
+.modal .dr .fb{border-top:0;padding-top:0;margin:0}
+.modal .dr .pix{grid-template-columns:minmax(0,1fr)}
+.modal .dr .qr{max-width:220px;justify-self:center;width:100%}
+.modal .small{font-size:13px}
+@media (max-width:760px){.modal .box.wide{grid-template-columns:minmax(0,1fr)}.modal .dr{border-top:1px solid var(--line);padding-top:14px}}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .pix{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
 @media (max-width:480px){.pix{grid-template-columns:minmax(0,1fr)}}
-.qr{background:#fff;padding:4px;max-width:150px}.qr svg{display:block;width:100%;height:auto}
+.qr{background:#fff;padding:6px;max-width:170px}.qr svg{display:block;width:100%;height:auto}
 .pxc{display:grid;gap:8px}.pxc code{font-size:11px;word-break:break-all;background:var(--chip);padding:6px 8px;max-height:72px;overflow:auto;user-select:all}
 .priv{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .sline{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
@@ -349,7 +358,7 @@ let seq = 0;
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3800); }
 function modal(html, buttons) {
-  const box = $('#modalBox'); box.innerHTML = html;
+  const box = $('#modalBox'); box.className = 'box'; box.innerHTML = html;
   const row = document.createElement('div'); row.className = 'row';
   (buttons || [['Ok', 'primary']]).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls || ''; b.textContent = label; b.onclick = () => { $('#modal').hidden = true; fn && fn(); }; row.append(b); });
   box.append(row); $('#modal').hidden = false; row.lastChild.focus();
@@ -931,8 +940,8 @@ function supportHTML(compact) {
   const abroad = ABROAD_ON ? '<p class="fbp abroad">' + (PIX_ON ? 'Fora do Brasil? ' : '') + '<a href="' + esc(ABROAD_URL) + '" target="_blank" rel="noopener">Apoie pela Wise, em qualquer moeda</a></p>' : '';
   if (!PIX_ON) return '<div class="fb sup" id="sup"><b>' + (compact ? 'Gostou? Apoie o projeto' : 'Apoie o projeto') + '</b><p class="fbp">O site é gratuito. Se ele ajudou a fazer alguém feliz, dá para deixar uma contribuição de qualquer valor.</p>' + abroad + '</div>';
   return '<div class="fb sup" id="sup"><b>' + (compact ? 'Gostou? Apoie o projeto' : 'Apoie o projeto') + '</b><p class="fbp">O site é gratuito. Se ele ajudou a fazer alguém feliz, dá para deixar uma contribuição por Pix, de qualquer valor.</p>' +
-    '<div class="fbr" role="group" aria-label="Valor">' + [5, 10, 20].map(v => '<button type="button" class="ghost" data-v="' + v + '">R$ ' + v + '</button>').join('') + '<button type="button" class="ghost" data-v="0">Outro valor</button></div>' +
-    '<div class="pix" id="pixBox" hidden><div class="qr" id="pixQR" aria-label="QR code do Pix"></div><div class="pxc"><span class="fbp">Abra o app do banco, escolha Pix e leia o QR code, ou use o Pix copia e cola:</span><code id="pixCode"></code><button type="button" class="primary" id="pixCopy">Copiar código Pix</button><span class="fbm" id="pixMsg" role="status"></span></div></div>' + abroad + '</div>';
+    '<div class="fbr" role="group" aria-label="Valor">' + [[0, 'Você escolhe'], [5, 'R$ 5'], [10, 'R$ 10'], [20, 'R$ 20']].map(([v, t]) => '<button type="button" class="ghost" data-v="' + v + '"' + (v ? '' : ' aria-pressed="true"') + '>' + t + '</button>').join('') + '</div>' +
+    '<div class="pix" id="pixBox"><div class="qr" id="pixQR" aria-label="QR code do Pix"></div><div class="pxc"><span class="fbp">Leia o QR code no app do banco (ou tire um print), ou use o Pix copia e cola:</span><code id="pixCode"></code><button type="button" class="primary" id="pixCopy">Copiar código Pix</button><span class="fbm" id="pixMsg" role="status"></span></div></div>' + abroad + '</div>';
 }
 function wireSupport() {
   const box = $('#sup'); if (!box) return;
@@ -943,9 +952,10 @@ function wireSupport() {
     const v = +b.dataset.v, code = pixCode(v);
     $('#pixBox').hidden = false; $('#pixCode').textContent = code; $('#pixMsg').textContent = '';
     track('support_amount', { value: v, currency: 'BRL' });
-    try { const qr = (await loadQR())(0, 'M'); qr.addData(code); qr.make(); $('#pixQR').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+    try { const qr = (await loadQR())(0, 'M'); qr.addData(code); qr.make(); $('#pixQR').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
     catch (e) { $('#pixQR').hidden = true; }
   });
+  const first = box.querySelector('[data-v][aria-pressed="true"]'); if (first) first.click();
   $('#pixCopy').onclick = async () => {
     const code = $('#pixCode').textContent;
     try { await navigator.clipboard.writeText(code); $('#pixMsg').textContent = 'Copiado. Cole no app do banco, em Pix copia e cola.'; }
@@ -985,11 +995,12 @@ function wireFeedback() {
 function openFeedback() { modal('<h3>Sugestões</h3>' + feedbackHTML(), [['Fechar', 'ghost']]); wireFeedback(); }
 
 function doneModal(name, size) {
-  modal('<h3>Carta pronta</h3><p><b></b> · ' + mb(size) + '</p><ol class="how">' +
+  modal('<h3>Carta pronta</h3><p class="meta"><b></b> · ' + mb(size) + '</p><div class="dl"><ol class="how">' +
     '<li><b>Mande o arquivo</b> pelo WhatsApp (anexe como documento), ' + (size > 25 * 1048576 ? 'ou pelo Google Drive. Por e-mail não vai, passou de 25 MB.' : 'por e-mail ou pelo Google Drive.') + '</li>' +
     '<li><b>Peça para abrir no computador:</b> baixar o arquivo e dar dois cliques. Abre no navegador, sem instalar nada.</li>' +
     '<li><b>No celular</b> funciona em alguns aparelhos e em outros não. Se aparecer uma página em branco ou um envelope parado, é só abrir no computador.</li></ol>' +
-    '<p>A carta nunca pede senha nem oferece arquivo para baixar. Se alguém receber uma que peça, ela foi alterada.</p>' + feedbackHTML() + supportHTML(true));
+    '<p class="small">A carta nunca pede senha nem oferece arquivo para baixar. Se alguém receber uma que peça, ela foi alterada.</p>' + feedbackHTML() + '</div>' + (SUPPORT_ON ? '<div class="dr">' + supportHTML(true) + '</div>' : ''));
+  if (SUPPORT_ON) $('#modalBox').classList.add('wide');
   $('#modalBox p b').textContent = name;
   wireFeedback(); wireSupport();
 }
