@@ -953,7 +953,6 @@ if (GA_ID && !window.claude && /^G-[A-Z0-9]+$/.test(GA_ID)) {
   window.gtag = function () { window.dataLayer.push(arguments); };
   window.gtag('js', new Date()); window.gtag('config', GA_ID);
   const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.appendChild(sc);
-  const pv = document.querySelector('.priv'); if (pv) pv.textContent += ' Contamos visitas com o Google Analytics, sem acesso às cartas.';
 }
 
 /* ---------- Pix (static BR Code, built in the browser) ---------- */
