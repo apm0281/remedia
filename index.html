@@ -51,6 +51,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .fb textarea{width:100%;font:16px/1.4 var(--f-ui);padding:9px 11px;border:1px solid var(--line);border-radius:2px;background:var(--paper);color:var(--paper-ink);resize:vertical}
 .fbs{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fbm{font-size:13px;color:var(--muted)}.fbp{font-size:12px!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.abroad a{color:var(--ink);font-weight:600}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .pix{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
 @media (max-width:480px){.pix{grid-template-columns:minmax(0,1fr)}}
@@ -898,6 +899,10 @@ const GA_ID = '';
    name: up to 25 letters, as registered at your bank, no accents. city: up to 15 letters, no accents. */
 const PIX = { key: '', name: '', city: '' };
 const PIX_ON = !!(PIX.key && PIX.name && PIX.city) && !window.claude;
+/* Link for supporters outside Brazil (Wise payment link or Wisetag). Must start with https://. Empty = hidden. */
+const ABROAD_URL = '';
+const ABROAD_ON = /^https:\/\//.test(ABROAD_URL) && !window.claude;
+const SUPPORT_ON = PIX_ON || ABROAD_ON;
 
 /* ---------- analytics ---------- */
 function track(name, params) { try { if (window.gtag) window.gtag('event', name, params || {}); } catch (e) {} }
@@ -922,13 +927,17 @@ function pixCode(amount) {
 let qrLib = null;
 function loadQR() { return qrLib || (qrLib = new Promise((res, rej) => { if (window.qrcode) return res(window.qrcode); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = () => res(window.qrcode); sc.onerror = rej; document.head.appendChild(sc); })); }
 function supportHTML(compact) {
-  if (!PIX_ON) return '';
+  if (!SUPPORT_ON) return '';
+  const abroad = ABROAD_ON ? '<p class="fbp abroad">' + (PIX_ON ? 'Fora do Brasil? ' : '') + '<a href="' + esc(ABROAD_URL) + '" target="_blank" rel="noopener">Apoie pela Wise, em qualquer moeda</a></p>' : '';
+  if (!PIX_ON) return '<div class="fb sup" id="sup"><b>' + (compact ? 'Gostou? Apoie o projeto' : 'Apoie o projeto') + '</b><p class="fbp">O site é gratuito. Se ele ajudou a fazer alguém feliz, dá para deixar uma contribuição de qualquer valor.</p>' + abroad + '</div>';
   return '<div class="fb sup" id="sup"><b>' + (compact ? 'Gostou? Apoie o projeto' : 'Apoie o projeto') + '</b><p class="fbp">O site é gratuito. Se ele ajudou a fazer alguém feliz, dá para deixar uma contribuição por Pix, de qualquer valor.</p>' +
     '<div class="fbr" role="group" aria-label="Valor">' + [5, 10, 20].map(v => '<button type="button" class="ghost" data-v="' + v + '">R$ ' + v + '</button>').join('') + '<button type="button" class="ghost" data-v="0">Outro valor</button></div>' +
-    '<div class="pix" id="pixBox" hidden><div class="qr" id="pixQR" aria-label="QR code do Pix"></div><div class="pxc"><span class="fbp">Abra o app do banco, escolha Pix e leia o QR code, ou use o Pix copia e cola:</span><code id="pixCode"></code><button type="button" class="primary" id="pixCopy">Copiar código Pix</button><span class="fbm" id="pixMsg" role="status"></span></div></div></div>';
+    '<div class="pix" id="pixBox" hidden><div class="qr" id="pixQR" aria-label="QR code do Pix"></div><div class="pxc"><span class="fbp">Abra o app do banco, escolha Pix e leia o QR code, ou use o Pix copia e cola:</span><code id="pixCode"></code><button type="button" class="primary" id="pixCopy">Copiar código Pix</button><span class="fbm" id="pixMsg" role="status"></span></div></div>' + abroad + '</div>';
 }
 function wireSupport() {
   const box = $('#sup'); if (!box) return;
+  box.querySelectorAll('.abroad a').forEach(a => a.addEventListener('click', () => track('support_abroad_click')));
+  if (!$('#pixCopy')) return;
   box.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => {
     box.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     const v = +b.dataset.v, code = pixCode(v);
@@ -1005,7 +1014,7 @@ async function deliver(blob, name) {
 }
 $('#btnExport').addEventListener('click', exportLetter);
 if (FEEDBACK_ON) { $('#fbOpen').hidden = false; $('#fbOpen').addEventListener('click', openFeedback); }
-if (PIX_ON && !window.claude) { $('#supOpen').hidden = false; $('#supOpen').addEventListener('click', openSupport); }
+if (SUPPORT_ON) { $('#supOpen').hidden = false; $('#supOpen').addEventListener('click', openSupport); }
 
 /* ---------- sample letter ---------- */
 function sampleSong() {
