@@ -51,6 +51,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .fb textarea{width:100%;font:16px/1.4 var(--f-ui);padding:9px 11px;border:1px solid var(--line);border-radius:2px;background:var(--paper);color:var(--paper-ink);resize:vertical}
 .fbs{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fbm{font-size:13px;color:var(--muted)}.fbp{font-size:12px!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.links{display:flex;gap:16px;flex-wrap:wrap}
+.pix{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:480px){.pix{grid-template-columns:minmax(0,1fr)}}
+.qr{background:#fff;padding:4px;max-width:150px}.qr svg{display:block;width:100%;height:auto}
+.pxc{display:grid;gap:8px}.pxc code{font-size:11px;word-break:break-all;background:var(--chip);padding:6px 8px;max-height:72px;overflow:auto;user-select:all}
 .priv{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .sline{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .card{background:var(--panel);border-radius:2px;padding:18px;display:grid;gap:14px;box-shadow:0 0 0 1px var(--line)}
@@ -105,7 +110,7 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
   <div class="size" id="size"></div>
   <div class="acts"><button class="ghost" id="btnPreview" type="button">Prévia</button><button class="primary" id="btnExport" type="button">Baixar carta</button></div>
   <p class="priv">Suas fotos, músicas e vídeos não saem do seu computador. O rascunho fica guardado só neste navegador; “Limpar carta” apaga tudo.</p>
-  <button type="button" class="linkbtn" id="fbOpen" hidden>Dar uma sugestão</button>
+  <div class="links"><button type="button" class="linkbtn" id="fbOpen" hidden>Dar uma sugestão</button><button type="button" class="linkbtn" id="supOpen" hidden>Apoiar o projeto</button></div>
 </aside>
 
 <style>
@@ -835,7 +840,7 @@ function letterData(forFile) {
   return { to: state.to.trim(), color: state.color, fontCss: F.css, fontSize: F.size, html: serialize(true), media: {} };
 }
 function openPreview() {
-  closeInspector(); hideBar();
+  closeInspector(); hideBar(); track('preview_open');
   const D = letterData();
   usedIds().forEach(id => D.media[id] = { t: media.get(id).kind });
   $('#preview').hidden = false; document.body.style.overflow = 'hidden';
@@ -887,6 +892,58 @@ async function exportLetter() {
    formId: the long id in the form's link (docs.google.com/forms/d/e/<formId>/viewform)
    rating / text / info: the entry.NNNN ids of the three questions (from "Get pre-filled link"). */
 const FEEDBACK = { formId: '', rating: '', text: '', info: '' };
+/* Google Analytics 4: your Measurement ID, like 'G-ABC123XYZ'. Empty = off. Never added to the letters people download. */
+const GA_ID = '';
+/* Pix contributions. key: prefer a random key (chave aleatória) or e-mail, never your CPF.
+   name: up to 25 letters, as registered at your bank, no accents. city: up to 15 letters, no accents. */
+const PIX = { key: '', name: '', city: '' };
+const PIX_ON = !!(PIX.key && PIX.name && PIX.city) && !window.claude;
+
+/* ---------- analytics ---------- */
+function track(name, params) { try { if (window.gtag) window.gtag('event', name, params || {}); } catch (e) {} }
+if (GA_ID && !window.claude && /^G-[A-Z0-9]+$/.test(GA_ID)) {
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { window.dataLayer.push(arguments); };
+  window.gtag('js', new Date()); window.gtag('config', GA_ID);
+  const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.appendChild(sc);
+  const pv = document.querySelector('.priv'); if (pv) pv.textContent += ' Contamos visitas com o Google Analytics, sem acesso às cartas.';
+}
+
+/* ---------- Pix (static BR Code, built in the browser) ---------- */
+function pixField(id, v) { return id + String(v.length).padStart(2, '0') + v; }
+function crc16(str) { let c = 0xFFFF; for (const ch of new TextEncoder().encode(str)) { c ^= ch << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+const plain = (t, n) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().slice(0, n);
+function pixCode(amount) {
+  let p = pixField('00', '01') + pixField('26', pixField('00', 'br.gov.bcb.pix') + pixField('01', PIX.key)) + pixField('52', '0000') + pixField('53', '986');
+  if (amount > 0) p += pixField('54', amount.toFixed(2));
+  p += pixField('58', 'BR') + pixField('59', plain(PIX.name, 25)) + pixField('60', plain(PIX.city, 15)) + pixField('62', pixField('05', '***')) + '6304';
+  return p + crc16(p);
+}
+let qrLib = null;
+function loadQR() { return qrLib || (qrLib = new Promise((res, rej) => { if (window.qrcode) return res(window.qrcode); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = () => res(window.qrcode); sc.onerror = rej; document.head.appendChild(sc); })); }
+function supportHTML(compact) {
+  if (!PIX_ON) return '';
+  return '<div class="fb sup" id="sup"><b>' + (compact ? 'Gostou? Apoie o projeto' : 'Apoie o projeto') + '</b><p class="fbp">O site é gratuito. Se ele ajudou a fazer alguém feliz, dá para deixar uma contribuição por Pix, de qualquer valor.</p>' +
+    '<div class="fbr" role="group" aria-label="Valor">' + [5, 10, 20].map(v => '<button type="button" class="ghost" data-v="' + v + '">R$ ' + v + '</button>').join('') + '<button type="button" class="ghost" data-v="0">Outro valor</button></div>' +
+    '<div class="pix" id="pixBox" hidden><div class="qr" id="pixQR" aria-label="QR code do Pix"></div><div class="pxc"><span class="fbp">Abra o app do banco, escolha Pix e leia o QR code, ou use o Pix copia e cola:</span><code id="pixCode"></code><button type="button" class="primary" id="pixCopy">Copiar código Pix</button><span class="fbm" id="pixMsg" role="status"></span></div></div></div>';
+}
+function wireSupport() {
+  const box = $('#sup'); if (!box) return;
+  box.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => {
+    box.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const v = +b.dataset.v, code = pixCode(v);
+    $('#pixBox').hidden = false; $('#pixCode').textContent = code; $('#pixMsg').textContent = '';
+    track('support_amount', { value: v, currency: 'BRL' });
+    try { const qr = (await loadQR())(0, 'M'); qr.addData(code); qr.make(); $('#pixQR').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+    catch (e) { $('#pixQR').hidden = true; }
+  });
+  $('#pixCopy').onclick = async () => {
+    const code = $('#pixCode').textContent;
+    try { await navigator.clipboard.writeText(code); $('#pixMsg').textContent = 'Copiado. Cole no app do banco, em Pix copia e cola.'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($('#pixCode')); getSelection().removeAllRanges(); getSelection().addRange(r); $('#pixMsg').textContent = 'Código selecionado: copie com Ctrl+C.'; }
+  };
+}
+function openSupport() { track('support_open'); modal('<h3>Apoiar</h3>' + supportHTML(false), [['Fechar', 'ghost']]); wireSupport(); }
 const FEEDBACK_ON = !!(FEEDBACK.formId && FEEDBACK.text) && !window.claude;
 function feedbackHTML() {
   if (!FEEDBACK_ON) return '';
@@ -912,7 +969,7 @@ function wireFeedback() {
     $('#fbSend').disabled = true; msg.textContent = 'Enviando…';
     try {
       await fetch('https://docs.google.com/forms/d/e/' + FEEDBACK.formId + '/formResponse', { method: 'POST', mode: 'no-cors', body });
-      box.innerHTML = '<b>Valeu! Recebemos sua sugestão.</b>';
+      box.innerHTML = '<b>Valeu! Recebemos sua sugestão.</b>'; track('feedback_sent', { rating });
     } catch (e) { $('#fbSend').disabled = false; msg.textContent = 'Não consegui enviar. Confira a internet e tente de novo.'; }
   };
 }
@@ -923,9 +980,9 @@ function doneModal(name, size) {
     '<li><b>Mande o arquivo</b> pelo WhatsApp (anexe como documento), ' + (size > 25 * 1048576 ? 'ou pelo Google Drive. Por e-mail não vai, passou de 25 MB.' : 'por e-mail ou pelo Google Drive.') + '</li>' +
     '<li><b>Peça para abrir no computador:</b> baixar o arquivo e dar dois cliques. Abre no navegador, sem instalar nada.</li>' +
     '<li><b>No celular</b> funciona em alguns aparelhos e em outros não. Se aparecer uma página em branco ou um envelope parado, é só abrir no computador.</li></ol>' +
-    '<p>A carta nunca pede senha nem oferece arquivo para baixar. Se alguém receber uma que peça, ela foi alterada.</p>' + feedbackHTML());
+    '<p>A carta nunca pede senha nem oferece arquivo para baixar. Se alguém receber uma que peça, ela foi alterada.</p>' + feedbackHTML() + supportHTML(true));
   $('#modalBox p b').textContent = name;
-  wireFeedback();
+  wireFeedback(); wireSupport();
 }
 async function deliver(blob, name) {
   if (dlPromise) {
@@ -944,9 +1001,11 @@ async function deliver(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   doneModal(name, blob.size);
+  track('letter_download', { memories: usedIds().length, size_mb: Math.round(blob.size / 1048576) });
 }
 $('#btnExport').addEventListener('click', exportLetter);
 if (FEEDBACK_ON) { $('#fbOpen').hidden = false; $('#fbOpen').addEventListener('click', openFeedback); }
+if (PIX_ON && !window.claude) { $('#supOpen').hidden = false; $('#supOpen').addEventListener('click', openSupport); }
 
 /* ---------- sample letter ---------- */
 function sampleSong() {
