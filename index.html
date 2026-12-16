@@ -156,6 +156,8 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
 .ed .cue.sel{background:color-mix(in srgb,var(--hl) 50%,transparent)}
 .ed .cue::after{font:600 .48em/1 var(--f-ui);letter-spacing:.04em;color:#7a6f75;margin-left:3px;vertical-align:.7em;user-select:none}
 .ed .cue[data-kind=music]::after{content:"♪";font-size:.7em}.ed .cue[data-kind=photo]::after{content:"FOTO"}.ed .cue[data-kind=video]::after{content:"VÍDEO"}
+.ed .cue[data-kind=video][data-audio="1"]::after{content:"♪";font-size:.7em}
+.aonly{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:10px;cursor:pointer}.aonly input{margin-top:3px;width:16px;height:16px}.aonly small{color:var(--muted);display:block;font-size:12.5px}
 .ed .cue.missing{background:none;text-decoration:underline wavy #c0392b}.ed .cue.missing::after{content:"?";color:#c0392b}
 .ed.dropping{cursor:copy}
 .foot{font-size:13.5px;color:var(--muted);margin:0}
@@ -307,7 +309,7 @@ function reader(root, D, urlFor) {
     pop.className = 'rd-pop'; pop.innerHTML = '';
     function fail() { pop.className = 'rd-pop show'; pop.innerHTML = '<div class="rd-err">Não consegui abrir esta memória.</div>'; place(c); }
     if (!u) { fail(); return; }
-    if (m.t === 'music') {
+    if (m.t === 'music' || (m.t === 'video' && c.getAttribute('data-audio') === '1')) {
       pop.classList.add('audio'); pop.innerHTML = '<span class="rd-eq"><i></i><i></i><i></i><i></i></span>';
       el = new Audio(u); el.addEventListener('error', fail); startEl(el, s, e);
     } else if (m.t === 'photo') {
@@ -541,6 +543,7 @@ function serialize(forExport) {
       let a = ' data-id="' + esc(id) + '"';
       if (c.dataset.start) a += ' data-start="' + (+c.dataset.start) + '"';
       if (c.dataset.end) a += ' data-end="' + (+c.dataset.end) + '"';
+      if (c.dataset.audio === '1') a += ' data-audio="1"';
       return '<span class="cue"' + a + '>' + inner + '</span>';
     }
     if (t === 'B' || t === 'STRONG') return '<b>' + kids(c, inCue) + '</b>';
@@ -576,6 +579,7 @@ function defaultEnd(m) { const d = m.dur || 0; if (!d) return 0; return m.kind =
 function setCueMedia(c, id, fresh) {
   const m = media.get(id); if (!m) return;
   const changed = c.dataset.id !== id;
+  if (changed || m.kind !== 'video') delete c.dataset.audio;
   c.dataset.id = id; c.dataset.kind = m.kind; c.classList.remove('missing');
   if (m.kind === 'photo') { delete c.dataset.start; delete c.dataset.end; }
   else if (fresh || changed || !c.dataset.end) { c.dataset.start = '0'; const e = defaultEnd(m); if (e) c.dataset.end = e.toFixed(1); else delete c.dataset.end; }
@@ -682,12 +686,20 @@ function openInspector(cue) {
     if (m.kind === 'video') { el = document.createElement('video'); el.className = 'ivid'; el.playsInline = true; el.preload = 'auto'; el.src = m.url; el.addEventListener('loadedmetadata', () => { try { el.currentTime = insp ? insp.s : 0; } catch (e) {} placeInspector(); }); body.append(el); }
     else el = new Audio(m.url);
     insp.el = el;
+    if (m.kind === 'video') {
+      const lab = document.createElement('label'); lab.className = 'aonly';
+      lab.innerHTML = '<input type="checkbox" id="aonly"> <span>Tocar só o som <small>(o vídeo fica escondido; bom para música de um vídeo do celular)</small></span>';
+      const cb = lab.querySelector('input'); cb.checked = cue.dataset.audio === '1';
+      cb.addEventListener('change', () => { if (cb.checked) cue.dataset.audio = '1'; else delete cue.dataset.audio; el.style.display = cb.checked ? 'none' : ''; const pb = ibox.querySelector('#iplay'); if (pb && el.paused) pb.textContent = cb.checked ? '▶ Ouvir trecho' : '▶ Ver trecho'; scheduleSave(); placeInspector(); });
+      el.style.display = cb.checked ? 'none' : '';
+      body.append(lab);
+    }
     insp.dur = m.dur || 0;
     insp.s = +cue.dataset.start || 0;
     insp.e = +cue.dataset.end || insp.dur;
     if (insp.dur) buildTrim(body);
     const play = ibox.querySelector('#iplay'); play.hidden = false;
-    const label = () => { play.textContent = el.paused ? (m.kind === 'video' ? '▶ Ver trecho' : '▶ Ouvir trecho') : '■ Parar'; };
+    const label = () => { play.textContent = el.paused ? (m.kind === 'video' && cue.dataset.audio !== '1' ? '▶ Ver trecho' : '▶ Ouvir trecho') : '■ Parar'; };
     label();
     play.onclick = () => { if (el.paused) { try { el.currentTime = insp.s; } catch (e) {} el.play().catch(() => toast('O navegador não deixou tocar. Clique de novo.')); } else el.pause(); };
     el.addEventListener('play', label); el.addEventListener('pause', label);
