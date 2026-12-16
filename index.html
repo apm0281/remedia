@@ -942,7 +942,7 @@ const GA_ID = '';
 const PIX = { key: '23094c9a-b01e-49de-a5eb-1140f884aa87', name: 'Alan Monteiro', city: 'Sao Paulo' };
 const PIX_ON = !!(PIX.key && PIX.name && PIX.city) && !window.claude;
 /* Link for supporters outside Brazil (Wise payment link or Wisetag). Must start with https://. Empty = hidden. */
-const ABROAD_URL = '';
+const ABROAD_URL = 'https://wise.com/pay/me/alanpetermanm';
 const ABROAD_ON = /^https:\/\//.test(ABROAD_URL) && !window.claude;
 const SUPPORT_ON = PIX_ON || ABROAD_ON;
 
