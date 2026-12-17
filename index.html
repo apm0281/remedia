@@ -1101,14 +1101,14 @@ function samplePhoto() {
 }
 async function fetchBlob(path) { try { const r = await fetch(path); if (!r.ok) return null; return await r.blob(); } catch (e) { return null; } }
 async function loadSample() {
-  const [fb, mb2, vb] = await Promise.all([fetchBlob('exemplo/foto.jpg'), fetchBlob('exemplo/musica.mp3'), fetchBlob('exemplo/video.mp4')]);
+  const [fb, mb2, vb] = await Promise.all([fetchBlob('exemplo/foto.jpg'), fetchBlob('exemplo/musica-pop.mp3'), fetchBlob('exemplo/video.mp4')]);
   const photo = await addBlob(fb || await samplePhoto(), fb ? 'exemplo-lago-oeste.jpg' : 'exemplo-foto.jpg');
-  const song = await addBlob(mb2 || sampleSong(), mb2 ? 'exemplo-musica.mp3' : 'exemplo-musica.wav');
+  const song = await addBlob(mb2 || sampleSong(), mb2 ? 'exemplo-musica-pop.mp3' : 'exemplo-musica.wav');
   const video = vb ? await addBlob(vb, 'exemplo-lago-a-noite.mp4') : null;
   const P = photo ? photo.id : '', S = song ? song.id : '', V = video ? video.id : '';
   const vcue = (t, extra) => V ? '<span class="cue" data-id="' + V + '" data-start="0" data-end="6.4"' + (extra || '') + '>' + t + '</span>' : t;
   editor.innerHTML = '<p>Oi,</p><p><br></p>' +
-    '<p>Esta é uma carta de exemplo. Passe o mouse em <span class="cue" data-id="' + P + '">uma tarde no Lago Oeste</span>, ' + vcue('no mesmo lago à noite') + ' e <span class="cue" data-id="' + S + '" data-start="0" data-end="20">naquela batida que não sai da cabeça</span> para ver o que a pessoa sente ao ler a sua.</p><p><br></p>' +
+    '<p>Esta é uma carta de exemplo. Passe o mouse em <span class="cue" data-id="' + P + '">uma tarde no Lago Oeste</span>, ' + vcue('no mesmo lago à noite') + ' e <span class="cue" data-id="' + S + '" data-start="0" data-end="21">naquela música que a gente cantava no carro</span> para ver o que a pessoa sente ao ler a sua.</p><p><br></p>' +
     '<p>Para fazer a sua, arraste fotos, músicas e vídeos para a coluna da esquerda. Depois selecione um trecho do texto, como este aqui, e escolha qual memória aparece nele. Clicando num trecho marcado, você escolhe a parte da música ou do vídeo que toca.</p><p><br></p>' +
     '<p>Não tem a música em arquivo? Use um vídeo do celular em que ela aparece tocando: ligue o vídeo a um trecho, clique no trecho e marque “Tocar só o som”. O vídeo fica escondido e só ' + vcue('a música toca', ' data-audio="1"') + '. Também dá para gravar um áudio seu contando a lembrança.</p><p><br></p>' +
     '<p>Quando terminar, clique em Prévia para ver como vai chegar e em Baixar carta para mandar. Pode apagar este texto e começar a sua.</p>';
@@ -1125,7 +1125,7 @@ function clearAll() {
   try { await store.open(); canSave = true; } catch (e) { canSave = false; }
   let draft = null;
   if (canSave) { try { draft = await store.get('draft'); } catch (e) {} }
-  if (draft && draft.sample && (draft.media || []).every(d => /^exemplo-/.test(d.name)) && !/exemplo-lago-a-noite/.test(JSON.stringify(draft))) { for (const d of draft.media || []) store.del('blob:' + d.id).catch(() => {}); draft = null; }
+  if (draft && draft.sample && (draft.media || []).every(d => /^exemplo-/.test(d.name)) && !/exemplo-musica-pop/.test(JSON.stringify(draft))) { for (const d of draft.media || []) store.del('blob:' + d.id).catch(() => {}); draft = null; }
   if (draft && draft.v === 1) {
     Object.assign(state, { to: draft.to || '', color: draft.color || state.color, font: draft.font || state.font, sample: !!draft.sample });
     for (const d of draft.media || []) {
