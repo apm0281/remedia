@@ -95,6 +95,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .abroad{margin:0;font-size:13px;color:var(--muted)}.abroad a{color:var(--ink);font-weight:600}
 #pixCode{font-size:11px;word-break:break-all;background:var(--panel);padding:6px 8px;user-select:all}
 @media (max-width:760px){.modal .box.wide{grid-template-columns:minmax(0,1fr)}.modal .box.done{padding:20px}}
+.brief{display:none}
+@media (max-width:760px){
+  .modal .box.done{gap:14px}
+  .done .dl{gap:8px}
+  .done h3{font-size:26px}
+  .brief{display:block;margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
+  .brief .linkbtn{font-size:14px;color:var(--ink)}
+  .done .dl:not(.open) .steps,.done .dl:not(.open) .note{display:none}
+  .modal .dr{padding:16px}
+  .done .sup{gap:10px}
+  .done .sh p{display:none}
+  .done .sh b{font-size:22px}
+  .done .copy{order:1;background:var(--accent);color:#fff;box-shadow:none;min-height:46px}
+  .done .qrcard{order:2;grid-template-columns:96px minmax(0,1fr);justify-items:start;align-items:center;padding:10px 12px}
+  .done .qrcard .qr{max-width:96px}
+  .done .qrcard figcaption{text-align:left}
+  .done #pixMsg{order:1}
+  .done .abroad{order:3}
+}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .pix{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
 @media (max-width:480px){.pix{grid-template-columns:minmax(0,1fr)}}
@@ -401,7 +420,7 @@ function modal(html, buttons) {
   const box = $('#modalBox'); box.className = 'box'; box.innerHTML = html;
   const row = document.createElement('div'); row.className = 'row';
   (buttons || [['Ok', 'primary']]).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls || ''; b.textContent = label; b.onclick = () => { $('#modal').hidden = true; fn && fn(); }; row.append(b); });
-  box.append(row); $('#modal').hidden = false; row.lastChild.focus();
+  box.append(row); $('#modal').hidden = false; row.lastChild.focus({ preventScroll: true }); box.scrollTop = 0;
 }
 
 /* ---------- storage (IndexedDB, this browser only) ---------- */
@@ -1050,6 +1069,7 @@ function openFeedback() { modal('<h3>Sugestões</h3>' + feedbackHTML(), [['Fecha
 function doneModal(name, size) {
   const big = size > 25 * 1048576;
   modal('<div class="dl"><span class="kick">Carta pronta</span><h3>Agora é só entregar</h3><p class="meta"><span class="file"></span> · ' + mb(size) + '</p>' +
+    '<p class="brief">Mande pelo WhatsApp como documento. Abre melhor no computador. <button type="button" class="linkbtn" id="howTo" aria-expanded="false">Ver instruções</button></p>' +
     '<ol class="steps">' +
     '<li><b>Mande o arquivo</b><span>Pelo WhatsApp, como documento' + (big ? ', ou pelo Google Drive. Passou de 25 MB, então e-mail não vai.' : ', por e-mail ou pelo Google Drive.') + '</span></li>' +
     '<li><b>Peça para abrir no computador</b><span>Baixar e dar dois cliques. Abre no navegador, sem instalar nada.</span></li>' +
@@ -1058,6 +1078,7 @@ function doneModal(name, size) {
     (SUPPORT_ON ? '<div class="dr">' + supportHTML(true) + '</div>' : ''), [['Fechar', 'ghost']]);
   $('#modalBox').classList.add('done'); if (SUPPORT_ON) $('#modalBox').classList.add('wide');
   $('#modalBox .file').textContent = name;
+  $('#howTo').onclick = () => { const d = $('#modalBox .dl'); d.classList.toggle('open'); const o = d.classList.contains('open'); $('#howTo').setAttribute('aria-expanded', String(o)); $('#howTo').textContent = o ? 'Esconder instruções' : 'Ver instruções'; };
   wireFeedback(); wireSupport();
 }
 async function deliver(blob, name) {
