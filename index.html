@@ -34,6 +34,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 <style>
 .layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:24px;max-width:1240px;margin:0 auto;padding-block:16px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.envtoggle{display:none}
+@media (max-width:900px){
+  .layout{gap:12px;padding-bottom:96px}
+  .drop{padding:10px 12px!important}
+  .lib{display:flex!important;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+  .lib .mem{flex:0 0 220px;scroll-snap-align:start}
+  .env .envtoggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;padding:0;min-height:32px;font-weight:600;font-size:14px;color:var(--ink);border-radius:0}
+  .env .envtoggle svg{width:18px;height:18px;transition:transform .2s}
+  .env.open .envtoggle svg{transform:rotate(180deg)}
+  .env:not(.open)>:not(.envtoggle){display:none!important}
+  .acts{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--bg);padding:10px max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -1px 0 var(--line)}
+  .side .priv{display:none}
+}
 .side{display:flex;flex-direction:column;gap:12px}
 @media (min-width:901px){.side{position:sticky;top:16px;height:calc(100vh - 32px)}.grow{flex:1;min-height:0}.grow .lib{overflow:auto;min-height:0}}
 .grow{display:flex!important;flex-direction:column}
@@ -133,7 +146,8 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
     <input type="file" id="pick" multiple accept="image/*,audio/*,video/*,.mp3,.m4a,.wav,.mp4,.mov,.webm" hidden>
     <ul class="lib" id="lib"></ul>
   </section>
-  <section class="card">
+  <section class="card env" id="envCard">
+    <button type="button" class="envtoggle" id="envToggle" aria-expanded="false"><span>Envelope, cor e letra</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
     <input type="text" id="to" maxlength="60" placeholder="Escrito no envelope" aria-label="Escrito no envelope">
     <div class="sw" id="sw"></div>
     <div class="fonts" id="fonts"></div>
@@ -233,6 +247,7 @@ var READER_CSS = '.rd{--sf:color-mix(in srgb,var(--hl) 16%,#f3f1ee);--pap:#fffef
 '.rd-tap{font:500 13px system-ui,sans-serif;color:#7d7579;text-align:center}' +
 '.rd-paper{max-width:700px;margin:0 auto;min-height:100vh;padding:clamp(32px,8vw,88px) clamp(22px,7vw,80px) 120px;background:var(--pap);box-shadow:0 0 0 1px rgba(0,0,0,.03),0 30px 70px -40px rgba(40,20,30,.4);opacity:0;transform:translateY(24px);transition:opacity .8s ease 1.2s,transform .8s ease 1.2s}' +
 '.rd.open .rd-paper{opacity:1;transform:none}' +
+'.rd-hint{margin:0 0 28px;font:500 13px/1.4 system-ui,sans-serif;color:#8a8086;display:flex;align-items:center;gap:8px}.rd-hint::before{content:"";width:18px;height:8px;background:color-mix(in srgb,var(--hl) 65%,transparent)}' +
 '.rd-text{font-size:var(--ls);line-height:1.75;overflow-wrap:break-word}.rd-text p{margin:0}' +
 '.rd-text .cue{cursor:pointer;border-radius:2px;padding:0 1px;outline:none;background:linear-gradient(transparent 55%,color-mix(in srgb,var(--hl) 65%,transparent) 55% 92%,transparent 92%);transition:background .2s}' +
 '.rd-text .cue.on,.rd-text .cue:focus-visible{background:color-mix(in srgb,var(--hl) 50%,transparent)}' +
@@ -255,7 +270,7 @@ function reader(root, D, urlFor) {
     '<svg class="rd-front" viewBox="0 0 300 200" preserveAspectRatio="none"><path d="M0 0 L150 112 L300 0 V200 H0 Z"/><path class="ln" d="M0 200 L120 96 M300 200 L180 96"/></svg>' +
     '<div class="rd-flap"><svg viewBox="0 0 300 116" preserveAspectRatio="none"><path d="M0 0 H300 L150 108 Z"/></svg></div><div class="rd-seal"></div></div>' +
     '<div class="rd-to"></div><div class="rd-tap">' + (hover ? 'clique para abrir' : 'toque para abrir') + '</div></div>' +
-    '<main class="rd-paper"><div class="rd-text"></div></main><div class="rd-pop" aria-live="polite"></div>';
+    '<main class="rd-paper"><p class="rd-hint"></p><div class="rd-text"></div></main><div class="rd-pop" aria-live="polite"></div>';
   var cover = root.querySelector('.rd-cover'), text = root.querySelector('.rd-text'), pop = root.querySelector('.rd-pop');
   root.querySelector('.rd-to').textContent = D.to || '';
   text.innerHTML = D.html || '';
@@ -265,6 +280,8 @@ function reader(root, D, urlFor) {
     if (!m) { c.className = ''; return; }
     c.setAttribute('data-kind', m.t); c.tabIndex = 0;
   });
+  var hint = root.querySelector('.rd-hint');
+  if (text.querySelector('.cue[data-kind]')) hint.textContent = hover ? 'Passe o mouse nas palavras marcadas' : 'Toque nas palavras marcadas'; else hint.remove();
   var opened = false, cur = null, el = null, fadeT = null, loopFn = null, hideT = null;
   function open() {
     if (opened) return; opened = true;
@@ -875,6 +892,7 @@ $('#custom').addEventListener('input', e => { state.color = e.target.value; appl
 $('#fonts').innerHTML = Object.entries(FONTS).map(([k, f]) => '<button type="button" data-f="' + k + '"><b style="font-family:' + esc(f.css) + '">Aa</b>' + f.label + '</button>').join('');
 $('#fonts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.font = b.dataset.f; applyLook(); scheduleSave(); });
 $('#to').addEventListener('input', e => { state.to = e.target.value; scheduleSave(); });
+$('#envToggle').addEventListener('click', () => { const c = $('#envCard'); c.classList.toggle('open'); $('#envToggle').setAttribute('aria-expanded', String(c.classList.contains('open'))); });
 
 /* ---------- preview ---------- */
 let destroyPreview = null;
