@@ -714,7 +714,7 @@ function openInspector(cue) {
   ibox.hidden = false;
   if (!m) { sub.textContent = 'Escolha outra memória ou desligue o trecho.'; placeInspector(); return; }
   if (m.kind === 'photo') {
-    sub.textContent = 'Aparece quando a pessoa passar o mouse aqui.';
+    sub.textContent = matchMedia('(hover: hover)').matches ? 'Aparece quando a pessoa passar o mouse aqui.' : 'Aparece quando a pessoa tocar aqui.';
     const img = new Image(); img.className = 'iimg'; img.alt = ''; img.src = m.url; img.onload = placeInspector; body.append(img);
   } else {
     sub.textContent = m.dur ? 'Arraste as bordas para escolher o trecho que toca.' : 'Toca o arquivo inteiro.';
@@ -839,6 +839,20 @@ editor.addEventListener('paste', e => {
   e.preventDefault();
   if (files.length) { addFiles(files); return; }
   document.execCommand('insertText', false, cd.getData('text/plain'));
+});
+/* touch: tapping a marked phrase only opens its memory, never the keyboard */
+let tStart = null;
+editor.addEventListener('touchstart', e => { const t = e.touches[0]; tStart = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now(), cue: e.target.closest && e.target.closest('.cue') } : null; }, { passive: true });
+editor.addEventListener('touchend', e => {
+  const st = tStart; tStart = null;
+  if (!st || !st.cue || !editor.contains(st.cue)) return;
+  const t = e.changedTouches[0];
+  if (Math.hypot(t.clientX - st.x, t.clientY - st.y) > 10 || Date.now() - st.at > 450) return;
+  if (!getSelection().isCollapsed && editor.contains(getSelection().anchorNode) && !st.cue.contains(getSelection().anchorNode)) return;
+  e.preventDefault();
+  if (document.activeElement === editor) editor.blur();
+  getSelection().removeAllRanges();
+  openInspector(st.cue);
 });
 editor.addEventListener('click', e => { const c = e.target.closest('.cue'); if (c && editor.contains(c) && getSelection().isCollapsed) openInspector(c); });
 function caretAt(x, y) {
