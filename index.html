@@ -703,16 +703,16 @@ function openInspector(cue) {
   const m = media.get(cue.dataset.id);
   cue.classList.add('sel');
   insp = { cue, m };
-  ibox.innerHTML = '<div class="ih">' + (m ? thumbHTML(m) : '<div class="th"></div>') + '<div><select id="swap" aria-label="Memória ligada a este trecho"></select><div class="isub" id="isub"></div></div><button class="x" id="ix" type="button" aria-label="Fechar">×</button></div><div id="ibody"></div><div class="irow"><button class="primary" id="iplay" type="button" hidden></button><button class="ghost" id="iun" type="button">Desligar deste trecho</button></div>';
+  ibox.innerHTML = '<div class="ih">' + (m ? thumbHTML(m) : '<div class="th"></div>') + '<div><select id="swap" aria-label="Memória ligada a este trecho"></select><div class="isub" id="isub"></div></div><button class="x" id="ix" type="button" aria-label="Fechar">×</button></div><div id="ibody"></div><div class="irow"><button class="primary" id="iplay" type="button" hidden></button><button class="ghost" id="iun" type="button">' + (m ? ({ photo: 'Remover foto', music: 'Remover música', video: 'Remover vídeo' })[m.kind] : 'Remover mídia') + '</button></div>';
   const sw = ibox.querySelector('#swap');
   if (!m) { const o = new Option('Memória removida', ''); sw.append(o); }
   for (const x of media.values()) { const o = new Option((x.kind === 'music' ? '♪ ' : x.kind === 'photo' ? 'Foto · ' : 'Vídeo · ') + x.name, x.id); o.selected = m === x; sw.append(o); }
   sw.addEventListener('change', () => { if (!sw.value) return; setCueMedia(cue, sw.value, true); afterChange(); insp = null; cue.classList.remove('sel'); openInspector(cue); });
   ibox.querySelector('#ix').onclick = closeInspector;
-  ibox.querySelector('#iun').onclick = () => { closeInspector(); unwrap(cue); afterChange(); toast('Trecho desligado. O texto continua na carta.'); };
+  ibox.querySelector('#iun').onclick = () => { closeInspector(); unwrap(cue); afterChange(); toast((m ? ({ photo: 'Foto removida', music: 'Música removida', video: 'Vídeo removido' })[m.kind] : 'Mídia removida') + ' deste trecho. O texto continua na carta.'); };
   const sub = ibox.querySelector('#isub'), body = ibox.querySelector('#ibody');
   ibox.hidden = false;
-  if (!m) { sub.textContent = 'Escolha outra memória ou desligue o trecho.'; placeInspector(); return; }
+  if (!m) { sub.textContent = 'Escolha outra memória ou remova a mídia.'; placeInspector(); return; }
   if (m.kind === 'photo') {
     sub.textContent = matchMedia('(hover: hover)').matches ? 'Aparece quando a pessoa passar o mouse aqui.' : 'Aparece quando a pessoa tocar aqui.';
     const img = new Image(); img.className = 'iimg'; img.alt = ''; img.src = m.url; img.onload = placeInspector; body.append(img);
