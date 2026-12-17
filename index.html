@@ -173,7 +173,7 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
     <input type="text" id="to" maxlength="60" placeholder="Escrito no envelope" aria-label="Escrito no envelope">
     <div class="sw" id="sw"></div>
     <div class="fonts" id="fonts"></div>
-    <div class="mk" id="mk" role="group" aria-label="Como marcar os trechos"><button type="button" data-m="grifo"><span class="mk-g">Grifado</span></button><button type="button" data-m="cor"><span class="mk-c">Só a cor</span></button></div>
+    <div class="mk" id="mk" role="group" aria-label="Como marcar os trechos"><button type="button" data-m="cor"><span class="mk-c">Só a cor</span></button><button type="button" data-m="grifo"><span class="mk-g">Grifado</span></button></div>
   </section>
   <div class="size" id="size"></div>
   <div class="acts"><button class="ghost" id="btnPreview" type="button">Prévia</button><button class="primary" id="btnExport" type="button">Baixar carta</button></div>
@@ -286,7 +286,7 @@ var READER_CSS = '.rd{--sf:color-mix(in srgb,var(--hl) 16%,#f3f1ee);--pap:#fffef
 
 function reader(root, D, urlFor) {
   var hover = !!(window.matchMedia && matchMedia('(hover: hover)').matches);
-  root.classList.add('rd'); if (D.mark === 'cor') root.classList.add('mk-cor');
+  root.classList.add('rd'); if (D.mark !== 'grifo') root.classList.add('mk-cor');
   root.style.setProperty('--hl', D.color || '#f5c542');
   root.style.setProperty('--lf', D.fontCss || 'Georgia, serif');
   root.style.setProperty('--ls', D.fontSize || '19px');
@@ -413,7 +413,7 @@ const ICON = {
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>',
   play: '<svg viewBox="0 0 10 10" fill="currentColor"><path d="M2 1l7 4-7 4z"/></svg>'
 };
-const state = { to: 'Para o meu pai', color: '#f5c542', font: 'classica', mark: 'grifo', sample: false };
+const state = { to: 'Para o meu pai', color: '#f5c542', font: 'classica', mark: 'cor', sample: false };
 const media = new Map();
 const editor = $('#editor');
 let seq = 0;
@@ -921,8 +921,8 @@ function applyLook() {
   root.style.setProperty('--hl', state.color); root.style.setProperty('--lf', F.css); root.style.setProperty('--ls', F.size);
   $('#sw').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === state.color)));
   $('#fonts').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.font)));
-  $('#mk').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === (state.mark || 'grifo'))));
-  editor.classList.toggle('mk-cor', state.mark === 'cor');
+  $('#mk').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === (state.mark || 'cor'))));
+  editor.classList.toggle('mk-cor', state.mark !== 'grifo');
   $('#custom').value = state.color;
   if (insp) drawWave();
 }
@@ -940,7 +940,7 @@ $('#envToggle').addEventListener('click', () => { const c = $('#envCard'); c.cla
 let destroyPreview = null;
 function letterData(forFile) {
   const F = FONTS[state.font] || FONTS.classica;
-  return { to: state.to.trim(), mark: state.mark === 'cor' ? 'cor' : 'grifo', color: state.color, fontCss: F.css, fontSize: F.size, html: serialize(true), media: {} };
+  return { to: state.to.trim(), mark: state.mark === 'grifo' ? 'grifo' : 'cor', color: state.color, fontCss: F.css, fontSize: F.size, html: serialize(true), media: {} };
 }
 function openPreview() {
   closeInspector(); hideBar(); track('preview_open');
@@ -1180,7 +1180,7 @@ async function loadSample() {
 }
 function clearAll() {
   [...media.keys()].forEach(removeMedia);
-  editor.innerHTML = '<p><br></p>'; state.sample = false; state.to = ''; $('#to').value = '';
+  editor.innerHTML = '<p><br></p>'; state.sample = false; state.mark = 'cor'; state.to = ''; $('#to').value = '';
   afterChange(); editor.focus();
 }
 
@@ -1191,7 +1191,7 @@ function clearAll() {
   if (canSave) { try { draft = await store.get('draft'); } catch (e) {} }
   if (draft && draft.sample && (draft.media || []).every(d => /^exemplo-/.test(d.name)) && !(draft.media || []).some(d => d.name === 'exemplo-fogos.gif')) { for (const d of draft.media || []) store.del('blob:' + d.id).catch(() => {}); draft = null; }
   if (draft && draft.v === 1) {
-    Object.assign(state, { to: draft.to || '', mark: draft.mark || 'grifo', color: draft.color || state.color, font: draft.font || state.font, sample: !!draft.sample });
+    Object.assign(state, { to: draft.to || '', mark: draft.sample ? 'cor' : (draft.mark || 'cor'), color: draft.color || state.color, font: draft.font || state.font, sample: !!draft.sample });
     for (const d of draft.media || []) {
       let blob = null; try { blob = await store.get('blob:' + d.id); } catch (e) {}
       if (!blob) continue;
