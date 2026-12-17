@@ -152,6 +152,9 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
 .fonts button{border-radius:2px;padding:8px 6px;display:grid;gap:0;justify-items:center;background:var(--chip);font-weight:500;font-size:12.5px}
 .fonts button b{font-size:24px;font-weight:400;line-height:1.2}
 .fonts button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.mk{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mk button{border-radius:2px;min-height:34px;padding:6px;background:var(--chip);font-weight:500;font-size:13px;color:var(--ink)}.mk button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.mk-g{background:linear-gradient(transparent 55%,color-mix(in srgb,var(--hl) 65%,transparent) 55% 92%,transparent 92%);padding:0 2px}.mk-c{color:color-mix(in srgb,var(--hl),#000 38%);font-weight:600}
+.ed.mk-cor .cue{background:none;color:color-mix(in srgb,var(--hl),#000 38%)}.ed.mk-cor .cue.sel{background:color-mix(in srgb,var(--hl) 30%,transparent)}
 .meter{height:6px;border-radius:2px;background:var(--chip);overflow:hidden}.meter i{display:block;height:100%;background:var(--accent);border-radius:2px}
 .size b{font-variant-numeric:tabular-nums}
 </style>
@@ -170,6 +173,7 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
     <input type="text" id="to" maxlength="60" placeholder="Escrito no envelope" aria-label="Escrito no envelope">
     <div class="sw" id="sw"></div>
     <div class="fonts" id="fonts"></div>
+    <div class="mk" id="mk" role="group" aria-label="Como marcar os trechos"><button type="button" data-m="grifo"><span class="mk-g">Grifado</span></button><button type="button" data-m="cor"><span class="mk-c">Só a cor</span></button></div>
   </section>
   <div class="size" id="size"></div>
   <div class="acts"><button class="ghost" id="btnPreview" type="button">Prévia</button><button class="primary" id="btnExport" type="button">Baixar carta</button></div>
@@ -270,6 +274,7 @@ var READER_CSS = '.rd{--sf:color-mix(in srgb,var(--hl) 16%,#f3f1ee);--pap:#fffef
 '.rd-text{font-size:var(--ls);line-height:1.75;overflow-wrap:break-word}.rd-text p{margin:0}' +
 '.rd-text .cue{cursor:pointer;border-radius:2px;padding:0 1px;outline:none;background:linear-gradient(transparent 55%,color-mix(in srgb,var(--hl) 65%,transparent) 55% 92%,transparent 92%);transition:background .2s}' +
 '.rd-text .cue.on,.rd-text .cue:focus-visible{background:color-mix(in srgb,var(--hl) 50%,transparent)}' +
+'.rd.mk-cor .rd-text .cue{background:none;color:color-mix(in srgb,var(--hl),#000 38%)}.rd.mk-cor .rd-text .cue.on,.rd.mk-cor .rd-text .cue:focus-visible{background:color-mix(in srgb,var(--hl) 25%,transparent)}.rd.mk-cor .rd-hint::before{display:none}' +
 '.rd-pop{position:fixed;z-index:8;width:min(330px,calc(100vw - 24px));padding:6px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 20px 40px -14px rgba(30,20,30,.45);opacity:0;transform:translateY(6px) scale(.98);transition:opacity .18s,transform .18s;pointer-events:none}' +
 '.rd-pop.show{opacity:1;transform:none}.rd-pop.audio{width:auto;padding:10px 14px;border-radius:2px}' +
 '.rd-pop img,.rd-pop video{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain;border-radius:2px;background:#eee}' +
@@ -281,7 +286,7 @@ var READER_CSS = '.rd{--sf:color-mix(in srgb,var(--hl) 16%,#f3f1ee);--pap:#fffef
 
 function reader(root, D, urlFor) {
   var hover = !!(window.matchMedia && matchMedia('(hover: hover)').matches);
-  root.classList.add('rd');
+  root.classList.add('rd'); if (D.mark === 'cor') root.classList.add('mk-cor');
   root.style.setProperty('--hl', D.color || '#f5c542');
   root.style.setProperty('--lf', D.fontCss || 'Georgia, serif');
   root.style.setProperty('--ls', D.fontSize || '19px');
@@ -408,7 +413,7 @@ const ICON = {
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>',
   play: '<svg viewBox="0 0 10 10" fill="currentColor"><path d="M2 1l7 4-7 4z"/></svg>'
 };
-const state = { to: 'Para o meu pai', color: '#f5c542', font: 'classica', sample: false };
+const state = { to: 'Para o meu pai', color: '#f5c542', font: 'classica', mark: 'grifo', sample: false };
 const media = new Map();
 const editor = $('#editor');
 let seq = 0;
@@ -434,9 +439,10 @@ const store = {
 };
 let saveT, canSave = false;
 function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveDraft, 700); }
+addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); saveDraft(); } });
 async function saveDraft() {
   if (!canSave) return;
-  const draft = { v: 1, to: state.to, color: state.color, font: state.font, sample: state.sample, html: serialize(false),
+  const draft = { v: 1, to: state.to, mark: state.mark, color: state.color, font: state.font, sample: state.sample, html: serialize(false),
     media: [...media.values()].map(m => ({ id: m.id, kind: m.kind, name: m.name, mime: m.mime, dur: m.dur || 0, peaks: m.peaks || null, thumb: m.kind === 'video' ? m.thumb : null })) };
   try { await store.set('draft', draft); } catch (e) {}
 }
@@ -915,6 +921,8 @@ function applyLook() {
   root.style.setProperty('--hl', state.color); root.style.setProperty('--lf', F.css); root.style.setProperty('--ls', F.size);
   $('#sw').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === state.color)));
   $('#fonts').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.font)));
+  $('#mk').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === (state.mark || 'grifo'))));
+  editor.classList.toggle('mk-cor', state.mark === 'cor');
   $('#custom').value = state.color;
   if (insp) drawWave();
 }
@@ -924,6 +932,7 @@ $('#sw').addEventListener('click', e => { const b = e.target.closest('button'); 
 $('#custom').addEventListener('input', e => { state.color = e.target.value; applyLook(); scheduleSave(); });
 $('#fonts').innerHTML = Object.entries(FONTS).map(([k, f]) => '<button type="button" data-f="' + k + '"><b style="font-family:' + esc(f.css) + '">Aa</b>' + f.label + '</button>').join('');
 $('#fonts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.font = b.dataset.f; applyLook(); scheduleSave(); });
+$('#mk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.mark = b.dataset.m; applyLook(); scheduleSave(); });
 $('#to').addEventListener('input', e => { state.to = e.target.value; scheduleSave(); });
 $('#envToggle').addEventListener('click', () => { const c = $('#envCard'); c.classList.toggle('open'); $('#envToggle').setAttribute('aria-expanded', String(c.classList.contains('open'))); });
 
@@ -931,7 +940,7 @@ $('#envToggle').addEventListener('click', () => { const c = $('#envCard'); c.cla
 let destroyPreview = null;
 function letterData(forFile) {
   const F = FONTS[state.font] || FONTS.classica;
-  return { to: state.to.trim(), color: state.color, fontCss: F.css, fontSize: F.size, html: serialize(true), media: {} };
+  return { to: state.to.trim(), mark: state.mark === 'cor' ? 'cor' : 'grifo', color: state.color, fontCss: F.css, fontSize: F.size, html: serialize(true), media: {} };
 }
 function openPreview() {
   closeInspector(); hideBar(); track('preview_open');
@@ -1182,7 +1191,7 @@ function clearAll() {
   if (canSave) { try { draft = await store.get('draft'); } catch (e) {} }
   if (draft && draft.sample && (draft.media || []).every(d => /^exemplo-/.test(d.name)) && !(draft.media || []).some(d => d.name === 'exemplo-fogos.gif')) { for (const d of draft.media || []) store.del('blob:' + d.id).catch(() => {}); draft = null; }
   if (draft && draft.v === 1) {
-    Object.assign(state, { to: draft.to || '', color: draft.color || state.color, font: draft.font || state.font, sample: !!draft.sample });
+    Object.assign(state, { to: draft.to || '', mark: draft.mark || 'grifo', color: draft.color || state.color, font: draft.font || state.font, sample: !!draft.sample });
     for (const d of draft.media || []) {
       let blob = null; try { blob = await store.get('blob:' + d.id); } catch (e) {}
       if (!blob) continue;
