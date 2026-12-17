@@ -254,7 +254,7 @@ function reader(root, D, urlFor) {
   root.innerHTML = '<div class="rd-cover" tabindex="0" role="button" aria-label="Abrir a carta"><div class="rd-env"><div class="rd-back"></div><div class="rd-sheet"></div>' +
     '<svg class="rd-front" viewBox="0 0 300 200" preserveAspectRatio="none"><path d="M0 0 L150 112 L300 0 V200 H0 Z"/><path class="ln" d="M0 200 L120 96 M300 200 L180 96"/></svg>' +
     '<div class="rd-flap"><svg viewBox="0 0 300 116" preserveAspectRatio="none"><path d="M0 0 H300 L150 108 Z"/></svg></div><div class="rd-seal"></div></div>' +
-    '<div class="rd-to"></div><div class="rd-tap">clique para abrir</div></div>' +
+    '<div class="rd-to"></div><div class="rd-tap">' + (hover ? 'clique para abrir' : 'toque para abrir') + '</div></div>' +
     '<main class="rd-paper"><div class="rd-text"></div></main><div class="rd-pop" aria-live="polite"></div>';
   var cover = root.querySelector('.rd-cover'), text = root.querySelector('.rd-text'), pop = root.querySelector('.rd-pop');
   root.querySelector('.rd-to').textContent = D.to || '';
