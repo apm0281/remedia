@@ -251,6 +251,7 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="veil" id="veil" hidden>Solte para guardar nas memórias</div>
 
+<script src="config.js"></script>
 <script>
 /* ======================= READER (also copied into every downloaded letter) ======================= */
 var READER_CSS = '.rd{--sf:color-mix(in srgb,var(--hl) 16%,#f3f1ee);--pap:#fffefc;--ink:#23262e;min-height:100vh;background:var(--sf);color:var(--ink);font-family:var(--lf)}' +
@@ -1002,7 +1003,7 @@ const FEEDBACK = { formId: '', rating: '', text: '', info: '' };
 /* Google Analytics 4: your Measurement ID, like 'G-ABC123XYZ'. Empty = off. Never added to the letters people download. */
 const GA_ID = 'G-T1SBXRC87C';
 /* Share by link: address of the Cloudflare Worker that stores encrypted letters (see worker/README.md). Empty = download only. */
-const SHARE_API = '';
+const SHARE_API = window.REMEDIA_SHARE_API || '';
 const SHARE_ON = /^https:\/\//.test(SHARE_API) && !window.claude && !!(window.crypto && crypto.subtle);
 /* Pix contributions. key: prefer a random key (chave aleatória) or e-mail, never your CPF.
    name: up to 25 letters, as registered at your bank, no accents. city: up to 15 letters, no accents. */

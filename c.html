@@ -30,9 +30,10 @@
   <p id="sub">Só um instante.</p>
   <div class="bar"><i id="bar"></i></div>
 </main>
+<script src="config.js"></script>
 <script>
 (function () {
-  var SHARE_API = '';
+  var SHARE_API = window.REMEDIA_SHARE_API || '';
   var h1 = document.querySelector('#msg h1'), sub = document.getElementById('sub'), bar = document.getElementById('bar');
   function fail(title, text) { h1.textContent = title; sub.innerHTML = text; bar.parentNode.remove(); }
   var secret = location.hash.slice(1);
