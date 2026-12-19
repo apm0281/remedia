@@ -566,7 +566,7 @@ function renderSize() {
   const big = bytes > 25 * 1048576;
   $('#size').innerHTML = '<div class="sline"><span><b>' + mb(bytes) + '</b> · ' + ids.length + (ids.length === 1 ? ' memória na carta' : ' memórias na carta') + '</span><button type="button" class="linkbtn" id="fresh">Limpar carta</button></div>' +
     '<div class="meter"><i style="width:' + Math.min(100, bytes / (25 * 1048576) * 100).toFixed(1) + '%"></i></div>' +
-    (bytes > 50 * 1048576 ? '<div class="warn">Carta pesada: pode travar no celular. Use vídeos mais curtos.</div>' : big ? '<div class="warn">Passou de 25 MB: não cabe no e-mail. Mande pelo WhatsApp (como documento) ou Drive.</div>' : '');
+    (bytes > 150 * 1048576 ? '<div class="warn">Carta pesada: pode demorar ou não abrir em celulares mais simples.</div>' : big && !SHARE_ON ? '<div class="warn">Passou de 25 MB: não cabe no e-mail. Mande pelo WhatsApp (como documento) ou Drive.</div>' : '');
   const f = $('#fresh');
   f.onclick = () => { if (f.dataset.armed) { clearAll(); return; } f.dataset.armed = '1'; f.textContent = 'Apagar tudo?'; setTimeout(() => { if (f.isConnected) { delete f.dataset.armed; f.textContent = 'Limpar carta'; } }, 3500); };
 }
@@ -979,9 +979,9 @@ async function exportLetter() {
   if (!D.html.replace(/<[^>]+>/g, '').trim()) { toast('Escreva a carta primeiro.'); return; }
   const ids = usedIds();
   const est = ids.reduce((a, id) => a + media.get(id).blob.size, 0) * 1.34;
-  if (est > 50 * 1048576 && !exportLetter.ok) {
-    modal('<h3>Carta pesada</h3><p>Ela vai ter uns <b>' + mb(est) + '</b>. Cartas acima de 50 MB demoram para abrir e podem travar no celular. O que mais pesa são os vídeos: use vídeos mais curtos ou menos vídeos.</p>',
-      [['Voltar', 'ghost'], ['Baixar mesmo assim', 'primary', () => { exportLetter.ok = true; exportLetter().finally(() => { exportLetter.ok = false; }); }]]);
+  if (est > 150 * 1048576 && !exportLetter.ok) {
+    modal('<h3>Carta pesada</h3><p>Ela vai ter uns <b>' + mb(est) + '</b>. Ela vai demorar para enviar e para abrir, e pode não abrir em celulares mais simples. Se quiser deixar mais leve, use vídeos mais curtos.</p>',
+      [['Voltar', 'ghost'], ['Continuar', 'primary', () => { exportLetter.ok = true; exportLetter().finally(() => { exportLetter.ok = false; }); }]]);
     return;
   }
   const btn = $('#btnExport'); btn.disabled = true; btn.textContent = 'Montando…';
@@ -1130,14 +1130,27 @@ async function sealLetter(blob, key) {
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await data.arrayBuffer());
   return new Blob([new Uint8Array([1, flag]), iv, ct], { type: 'application/octet-stream' });
 }
-function upload(url, body, onProgress) {
+function send(method, url, body, onProgress) {
   return new Promise((res, rej) => {
-    const x = new XMLHttpRequest(); x.open('PUT', url);
-    x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-    x.onload = () => x.status >= 200 && x.status < 300 ? res() : rej(new Error('http ' + x.status));
+    const x = new XMLHttpRequest(); x.open(method, url);
+    if (onProgress) x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded); };
+    x.onload = () => x.status >= 200 && x.status < 300 ? res(x.responseText) : rej(new Error('http ' + x.status));
     x.onerror = () => rej(new Error('network'));
     x.send(body);
   });
+}
+const PART = 50 * 1048576;
+async function uploadSealed(base, sealed, onFrac) {
+  if (sealed.size <= 90 * 1048576) { await send('PUT', base, sealed, n => onFrac(n / sealed.size)); return; }
+  const { uploadId } = JSON.parse(await send('POST', base + '/mpu'));
+  const parts = []; let done = 0;
+  for (let i = 0, n = 1; i < sealed.size; i += PART, n++) {
+    const chunk = sealed.slice(i, i + PART);
+    let tries = 0, r;
+    while (true) { try { r = JSON.parse(await send('PUT', base + '/mpu/' + encodeURIComponent(uploadId) + '/' + n, chunk, k => onFrac((done + k) / sealed.size))); break; } catch (e) { if (++tries >= 3) throw e; } }
+    parts.push({ partNumber: r.partNumber, etag: r.etag }); done += chunk.size;
+  }
+  await send('POST', base + '/mpu/' + encodeURIComponent(uploadId) + '/complete', JSON.stringify({ parts }));
 }
 async function shareLetter(blob, name) {
   modal('<span class="kick">Criando o link</span><h3>Enviando a carta…</h3><p class="meta" id="upPct">Cifrando no seu computador</p><div class="meter up"><i id="upBar" style="width:0%"></i></div>', []);
@@ -1146,7 +1159,7 @@ async function shareLetter(blob, name) {
     const secret = b64u(crypto.getRandomValues(new Uint8Array(16)));
     const { id, key } = await shareKeys(secret);
     const sealed = await sealLetter(blob, key);
-    await upload(SHARE_API.replace(/\/$/, '') + '/l/' + id, sealed, f => { $('#upBar').style.width = Math.round(f * 100) + '%'; $('#upPct').textContent = 'Enviando… ' + Math.round(f * 100) + '%'; });
+    await uploadSealed(SHARE_API.replace(/\/$/, '') + '/l/' + id, sealed, f => { $('#upBar').style.width = Math.round(f * 100) + '%'; $('#upPct').textContent = 'Enviando… ' + Math.round(f * 100) + '%'; });
     const link = location.origin + '/c#' + secret;
     linkModal(link, blob, name);
     track('letter_link', { memories: usedIds().length, size_mb: Math.round(blob.size / 1048576) });
