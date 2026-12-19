@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abrir carta · Re-media</title>
+<style>
+  html,body{margin:0;height:100%}
+  body{font:16px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;color:#2a2228;background:#f4ead6}
+  main{max-width:30em;margin:0 auto;padding:56px 24px;text-align:center}
+  h1{font:400 28px/1.2 Georgia,serif;margin:0 0 12px}
+  p{margin:0 0 18px;color:#5b5057}
+  label{display:inline-block;background:#8a1c3c;color:#fff;font-weight:600;padding:14px 22px;cursor:pointer}
+  input{position:absolute;opacity:0;width:1px;height:1px}
+  ol{text-align:left;color:#5b5057;padding-left:1.2em;margin:28px 0 0}
+  li{margin-bottom:6px}
+  #err{color:#8a1c3c;min-height:1.5em;margin-top:16px}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f4ead6}
+</style>
+</head>
+<body>
+<main id="home">
+  <h1>Abrir uma carta</h1>
+  <p>Escolha o arquivo da carta que você recebeu. Ela abre aqui, com as fotos, músicas e vídeos.</p>
+  <label for="f">Escolher a carta</label>
+  <input type="file" id="f" accept=".html,.htm,text/html">
+  <div id="err" role="alert"></div>
+  <ol>
+    <li>No WhatsApp, abra a carta e toque em compartilhar.</li>
+    <li>Escolha <b>Salvar em Arquivos</b>.</li>
+    <li>Volte aqui, toque em <b>Escolher a carta</b> e selecione o arquivo.</li>
+  </ol>
+</main>
+<script>
+document.getElementById('f').addEventListener('change', function (e) {
+  var file = e.target.files && e.target.files[0], err = document.getElementById('err');
+  err.textContent = '';
+  if (!file) return;
+  var r = new FileReader();
+  r.onload = function () {
+    var html = String(r.result || '');
+    if (html.indexOf('id="carta"') < 0 || html.indexOf('var D=') < 0) { err.textContent = 'Este arquivo não parece ser uma carta do Re-media.'; return; }
+    var fr = document.createElement('iframe');
+    fr.setAttribute('sandbox', 'allow-scripts');
+    fr.setAttribute('allow', 'autoplay; fullscreen');
+    fr.title = 'Carta';
+    fr.srcdoc = html;
+    document.getElementById('home').remove();
+    document.body.appendChild(fr);
+  };
+  r.onerror = function () { err.textContent = 'Não consegui ler o arquivo. Tente de novo.'; };
+  r.readAsText(file);
+});
+</script>
+</body>
+</html>

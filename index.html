@@ -966,8 +966,9 @@ function buildPage(D) {
   const S = 'scr' + 'ipt';
   return '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(D.to || 'Uma carta para você') + '</title>' +
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=' + F.g + '&display=swap">' +
-    '<style>html,body{margin:0}' + READER_CSS + '</style></head><body><div id="carta"></div>' +
-    '<' + S + '>var D=' + json + ';</' + S + '>\n' +
+    '<style>html,body{margin:0}' + READER_CSS + '#semjs{font:16px/1.5 -apple-system,system-ui,sans-serif;color:#2a2228;background:#f4ead6;min-height:100vh;box-sizing:border-box;padding:48px 24px;text-align:center}#semjs h1{font:400 26px/1.2 Georgia,serif;margin:0 0 16px}#semjs p{max-width:30em;margin:0 auto 14px}#semjs a{color:#8a1c3c;font-weight:600}</style></head><body>' +
+    '<div id="semjs"><h1>' + esc(D.to || 'Uma carta para você') + '</h1><p>Esta carta tem fotos, músicas e vídeos, e a prévia do WhatsApp não consegue abrir.</p><p><b>No iPhone:</b> toque em compartilhar, escolha <b>Salvar em Arquivos</b> e depois abra <a href="https://givemedia.art/abrir">givemedia.art/abrir</a> no Safari.</p><p><b>No computador:</b> baixe o arquivo e dê dois cliques.</p></div><div id="carta"></div>' +
+    '<' + S + '>document.getElementById("semjs").remove();var D=' + json + ';</' + S + '>\n' +
     '<' + S + '>(' + reader.toString() + ')(document.getElementById("carta"),D,(' + mkUrl.toString() + ')(D));</' + S + '>\n</body></html>';
 }
 async function exportLetter() {
@@ -1096,7 +1097,7 @@ function doneModal(name, size) {
     '<ol class="steps">' +
     '<li><b>Mande o arquivo</b><span>Pelo WhatsApp, como documento' + (big ? ', ou pelo Google Drive. Passou de 25 MB, então e-mail não vai.' : ', por e-mail ou pelo Google Drive.') + '</span></li>' +
     '<li><b>Peça para abrir no computador</b><span>Baixar e dar dois cliques. Abre no navegador, sem instalar nada.</span></li>' +
-    '<li><b>No celular, depende do aparelho</b><span>Se aparecer uma página em branco ou o envelope não abrir, é só abrir no computador.</span></li></ol>' +
+    '<li><b>No iPhone, pelo site</b><span>A prévia do WhatsApp não abre a carta. A pessoa salva o arquivo em Arquivos e abre em givemedia.art/abrir. A própria carta explica isso.</span></li></ol>' +
     '<p class="note">A carta nunca pede senha nem oferece arquivo para baixar. Se pedir, ela foi alterada.</p>' + feedbackHTML() + '</div>' +
     (SUPPORT_ON ? '<div class="dr">' + supportHTML(true) + '</div>' : ''), [['Fechar', 'ghost']]);
   $('#modalBox').classList.add('done'); if (SUPPORT_ON) $('#modalBox').classList.add('wide');
