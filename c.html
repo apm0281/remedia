@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uma carta para você</title>
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Uma carta para você">
+<meta property="og:description" content="Toque para abrir o envelope.">
+<meta property="og:image" content="https://givemedia.art/og-carta.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  html,body{margin:0;height:100%}
+  body{font:16px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;color:#2a2228;background:#f4ead6}
+  main{max-width:30em;margin:0 auto;padding:30vh 24px 0;text-align:center}
+  h1{font:400 26px/1.2 Georgia,serif;margin:0 0 12px}
+  p{margin:0 0 14px;color:#5b5057}
+  a{color:#8a1c3c;font-weight:600}
+  .bar{height:4px;background:#e6dac2;margin:22px auto 0;max-width:220px}
+  .bar i{display:block;height:100%;width:0;background:#8a1c3c;transition:width .2s}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f4ead6}
+</style>
+</head>
+<body>
+<main id="msg">
+  <h1>Abrindo sua carta…</h1>
+  <p id="sub">Só um instante.</p>
+  <div class="bar"><i id="bar"></i></div>
+</main>
+<script>
+(function () {
+  var SHARE_API = '';
+  var h1 = document.querySelector('#msg h1'), sub = document.getElementById('sub'), bar = document.getElementById('bar');
+  function fail(title, text) { h1.textContent = title; sub.innerHTML = text; bar.parentNode.remove(); }
+  var secret = location.hash.slice(1);
+  if (!/^[A-Za-z0-9_-]{22}$/.test(secret)) { fail('Link incompleto', 'Confira se o link foi copiado inteiro, com tudo o que vem depois do #.'); return; }
+  if (!window.crypto || !crypto.subtle || !SHARE_API) { fail('Não deu para abrir aqui', 'Abra o link no navegador do celular ou do computador.'); return; }
+  var enc = new TextEncoder();
+  Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode('id:' + secret)),
+    crypto.subtle.digest('SHA-256', enc.encode('key:' + secret))
+  ]).then(function (d) {
+    var id = Array.prototype.map.call(new Uint8Array(d[0]).slice(0, 16), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    return crypto.subtle.importKey('raw', d[1], 'AES-GCM', false, ['decrypt']).then(function (key) {
+      return new Promise(function (res, rej) {
+        var x = new XMLHttpRequest(); x.open('GET', SHARE_API.replace(/\/$/, '') + '/l/' + id); x.responseType = 'arraybuffer';
+        x.onprogress = function (e) { if (e.lengthComputable) bar.style.width = Math.round(e.loaded / e.total * 100) + '%'; };
+        x.onload = function () { x.status === 200 ? res(x.response) : rej(x.status === 404 ? 'gone' : 'net'); };
+        x.onerror = function () { rej('net'); };
+        x.send();
+      }).then(function (buf) {
+        var u = new Uint8Array(buf);
+        if (u[0] !== 1) throw 'bad';
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(2, 14) }, key, u.slice(14)).then(function (plain) {
+          if (u[1] === 1) {
+            if (!window.DecompressionStream) throw 'old';
+            return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+          }
+          return new TextDecoder().decode(plain);
+        });
+      });
+    });
+  }).then(function (html) {
+    var t = /<title>([^<]*)<\/title>/.exec(html); if (t) document.title = t[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    var fr = document.createElement('iframe');
+    fr.setAttribute('sandbox', 'allow-scripts');
+    fr.setAttribute('allow', 'autoplay; fullscreen');
+    fr.title = 'Carta';
+    fr.srcdoc = html;
+    document.getElementById('msg').remove();
+    document.body.appendChild(fr);
+  }).catch(function (e) {
+    if (e === 'gone') fail('Esta carta não está mais aqui', 'Os links duram 30 dias. Peça para quem mandou enviar o arquivo da carta.');
+    else if (e === 'old') fail('Navegador antigo', 'Atualize o navegador ou abra o link em outro aparelho.');
+    else if (e === 'net') fail('Sem conexão', 'Confira a internet e <a href="">tente de novo</a>.');
+    else fail('Link inválido', 'Confira se o link foi copiado inteiro.');
+  });
+})();
+</script>
+</body>
+</html>

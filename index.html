@@ -95,7 +95,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .abroad{margin:0;font-size:13px;color:var(--muted)}.abroad a{color:var(--ink);font-weight:600}
 #pixCode{font-size:11px;word-break:break-all;background:var(--panel);padding:6px 8px;user-select:all}
 @media (max-width:760px){.modal .box.wide{grid-template-columns:minmax(0,1fr)}.modal .box.done{padding:20px}}
-.brief{display:none}
+.brief{display:none}.brief.show{display:block;margin:0}.brief.show a{color:var(--accent);font-weight:600}
+.linkrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:6px 0 4px}.linkrow input{min-width:0;font-size:14px}
+.meter.up{height:6px;background:var(--chip);margin-top:12px}.meter.up i{display:block;height:100%;background:var(--accent);transition:width .2s}
 @media (max-width:760px){
   .modal .box.done{gap:14px}
   .done .dl{gap:8px}
@@ -177,7 +179,7 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
   </section>
   <div class="size" id="size"></div>
   <div class="acts"><button class="ghost" id="btnPreview" type="button">Prévia</button><button class="primary" id="btnExport" type="button">Baixar carta</button></div>
-  <p class="priv">Suas fotos, músicas e vídeos não saem do seu computador. O rascunho fica guardado só neste navegador; “Limpar carta” apaga tudo.</p>
+  <p class="priv" id="priv">Suas fotos, músicas e vídeos não saem do seu computador. O rascunho fica guardado só neste navegador; “Limpar carta” apaga tudo.</p>
   <div class="links"><button type="button" class="linkbtn" id="fbOpen" hidden>Dar uma sugestão</button><button type="button" class="linkbtn" id="supOpen" hidden>Apoiar o projeto</button></div>
 </aside>
 
@@ -425,7 +427,7 @@ function modal(html, buttons) {
   const box = $('#modalBox'); box.className = 'box'; box.innerHTML = html;
   const row = document.createElement('div'); row.className = 'row';
   (buttons || [['Ok', 'primary']]).forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls || ''; b.textContent = label; b.onclick = () => { $('#modal').hidden = true; fn && fn(); }; row.append(b); });
-  box.append(row); $('#modal').hidden = false; row.lastChild.focus({ preventScroll: true }); box.scrollTop = 0;
+  if (row.lastChild) box.append(row); $('#modal').hidden = false; if (row.lastChild) row.lastChild.focus({ preventScroll: true }); box.scrollTop = 0;
 }
 
 /* ---------- storage (IndexedDB, this browser only) ---------- */
@@ -987,9 +989,10 @@ async function exportLetter() {
     for (const id of ids) { const m = media.get(id); D.media[id] = { t: m.kind, m: m.mime, d: await b64(m.blob) }; }
     const blob = new Blob([buildPage(D)], { type: 'text/html' });
     const name = 'carta-' + slug(state.to) + '.html';
-    await deliver(blob, name, ids.length);
+    if (SHARE_ON) await shareLetter(blob, name);
+    else await deliver(blob, name, ids.length);
   } catch (e) { toast('Algo deu errado ao montar a carta. Tente de novo.'); }
-  finally { btn.disabled = false; btn.textContent = 'Baixar carta'; }
+  finally { btn.disabled = false; btn.textContent = SHARE_ON ? 'Criar link' : 'Baixar carta'; }
 }
 /* ---------- feedback ----------
    Fill FEEDBACK with your Google Form's details to receive answers in your Google Sheet.
@@ -998,6 +1001,9 @@ async function exportLetter() {
 const FEEDBACK = { formId: '', rating: '', text: '', info: '' };
 /* Google Analytics 4: your Measurement ID, like 'G-ABC123XYZ'. Empty = off. Never added to the letters people download. */
 const GA_ID = 'G-T1SBXRC87C';
+/* Share by link: address of the Cloudflare Worker that stores encrypted letters (see worker/README.md). Empty = download only. */
+const SHARE_API = '';
+const SHARE_ON = /^https:\/\//.test(SHARE_API) && !window.claude && !!(window.crypto && crypto.subtle);
 /* Pix contributions. key: prefer a random key (chave aleatória) or e-mail, never your CPF.
    name: up to 25 letters, as registered at your bank, no accents. city: up to 15 letters, no accents. */
 const PIX = { key: '23094c9a-b01e-49de-a5eb-1140f884aa87', name: 'Alan Monteiro', city: 'Sao Paulo' };
@@ -1105,6 +1111,66 @@ function doneModal(name, size) {
   $('#howTo').onclick = () => { const d = $('#modalBox .dl'); d.classList.toggle('open'); const o = d.classList.contains('open'); $('#howTo').setAttribute('aria-expanded', String(o)); $('#howTo').textContent = o ? 'Esconder instruções' : 'Ver instruções'; };
   wireFeedback(); wireSupport();
 }
+/* ---------- share by link ----------
+   One random secret goes in the link after '#', which browsers never send to any server.
+   From it the browser derives the storage id (a hash) and the AES-GCM key, so the server
+   only ever holds an encrypted blob it cannot read or link to the secret. */
+const b64u = bytes => btoa(String.fromCharCode.apply(null, Array.from(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function shareKeys(secret) {
+  const enc = new TextEncoder();
+  const idHash = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('id:' + secret)));
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('key:' + secret));
+  const id = Array.from(idHash.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+  return { id, key: await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']) };
+}
+async function sealLetter(blob, key) {
+  let data = blob, flag = 0;
+  if (window.CompressionStream) { data = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob(); flag = 1; }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await data.arrayBuffer());
+  return new Blob([new Uint8Array([1, flag]), iv, ct], { type: 'application/octet-stream' });
+}
+function upload(url, body, onProgress) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest(); x.open('PUT', url);
+    x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => x.status >= 200 && x.status < 300 ? res() : rej(new Error('http ' + x.status));
+    x.onerror = () => rej(new Error('network'));
+    x.send(body);
+  });
+}
+async function shareLetter(blob, name) {
+  modal('<span class="kick">Criando o link</span><h3>Enviando a carta…</h3><p class="meta" id="upPct">Cifrando no seu computador</p><div class="meter up"><i id="upBar" style="width:0%"></i></div>', []);
+  $('#modalBox').classList.add('done');
+  try {
+    const secret = b64u(crypto.getRandomValues(new Uint8Array(16)));
+    const { id, key } = await shareKeys(secret);
+    const sealed = await sealLetter(blob, key);
+    await upload(SHARE_API.replace(/\/$/, '') + '/l/' + id, sealed, f => { $('#upBar').style.width = Math.round(f * 100) + '%'; $('#upPct').textContent = 'Enviando… ' + Math.round(f * 100) + '%'; });
+    const link = location.origin + '/c#' + secret;
+    linkModal(link, blob, name);
+    track('letter_link', { memories: usedIds().length, size_mb: Math.round(blob.size / 1048576) });
+  } catch (e) {
+    modal('<h3>Não consegui criar o link</h3><p>A internet pode ter caído ou a carta passou do limite. Você pode baixar o arquivo e mandar ele.</p>', [['Fechar', 'ghost'], ['Baixar arquivo', 'primary', () => deliver(blob, name)]]);
+  }
+}
+function linkModal(link, blob, name) {
+  const wa = 'https://wa.me/?text=' + encodeURIComponent('Fiz uma carta pra você: ' + link);
+  modal('<div class="dl"><span class="kick">Carta pronta</span><h3>Agora é só mandar o link</h3>' +
+    '<div class="linkrow"><input type="text" id="shareLink" readonly aria-label="Link da carta"><button type="button" class="primary" id="copyLink">Copiar link</button></div>' +
+    '<p class="brief show"><a href="' + wa + '" target="_blank" rel="noopener" id="waLink">Mandar pelo WhatsApp ↗</a></p>' +
+    '<ol class="steps"><li><b>Abre em qualquer celular ou computador</b><span>A pessoa toca no link e abre o envelope. Não precisa instalar nada.</span></li>' +
+    '<li><b>Fica no ar por 30 dias</b><span>Depois disso o link para de funcionar. Para guardar para sempre, <button type="button" class="linkbtn" id="dlToo">baixe o arquivo</button> também.</span></li>' +
+    '<li><b>Só quem tem o link abre</b><span>A carta é cifrada no seu computador antes de sair. Nem o site consegue ver o que tem nela.</span></li></ol>' +
+    feedbackHTML() + '</div>' + (SUPPORT_ON ? '<div class="dr">' + supportHTML(true) + '</div>' : ''), [['Fechar', 'ghost']]);
+  $('#modalBox').classList.add('done'); if (SUPPORT_ON) $('#modalBox').classList.add('wide');
+  $('#shareLink').value = link;
+  $('#shareLink').onfocus = e => e.target.select();
+  $('#copyLink').onclick = async () => { try { await navigator.clipboard.writeText(link); } catch (e) { $('#shareLink').select(); document.execCommand('copy'); } $('#copyLink').textContent = 'Copiado'; track('letter_link_copy'); setTimeout(() => { const b = $('#copyLink'); if (b) b.textContent = 'Copiar link'; }, 2000); };
+  $('#waLink').onclick = () => track('letter_link_whatsapp');
+  $('#dlToo').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); track('letter_download', { memories: usedIds().length, also_link: 1 }); };
+  wireFeedback(); wireSupport();
+}
 async function deliver(blob, name) {
   if (dlPromise) {
     const dl = await dlPromise;
@@ -1126,6 +1192,7 @@ async function deliver(blob, name) {
 }
 $('#btnExport').addEventListener('click', exportLetter);
 if (FEEDBACK_ON) { $('#fbOpen').hidden = false; $('#fbOpen').addEventListener('click', openFeedback); }
+if (SHARE_ON) { $('#btnExport').textContent = 'Criar link'; $('#priv').textContent = 'O rascunho fica só neste navegador. Ao criar o link, a carta é cifrada aqui antes de sair: só quem tem o link consegue abrir.'; }
 if (SUPPORT_ON) { $('#supOpen').hidden = false; $('#supOpen').addEventListener('click', openSupport); }
 
 /* ---------- sample letter ---------- */
