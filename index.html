@@ -209,9 +209,15 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
 <style>
 .bar{position:fixed;z-index:30;display:flex;align-items:center;gap:6px;padding:6px;border-radius:2px;background:var(--ink);color:var(--bg);box-shadow:0 14px 30px -10px rgba(20,5,10,.5);max-width:calc(100vw - 24px);overflow-x:auto}
 .bar .lbl{font-size:13px;font-weight:600;padding:0 6px 0 8px;white-space:nowrap}
-.bar button{width:42px;height:42px;min-height:0;padding:0;border-radius:2px;overflow:hidden;flex:none;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg)}
-.bar button img{width:100%;height:100%;object-fit:cover}.bar button svg{width:18px;height:18px}
-.bar button.music{background:color-mix(in srgb,var(--hl) 80%,#fff);color:#3a2a10}
+.bar.has{flex-wrap:wrap;align-items:stretch;max-width:min(680px,calc(100vw - 24px));max-height:min(320px,50vh);overflow:auto}
+.bar.has .lbl{flex-basis:100%;padding:4px 6px 2px}
+.bar button{width:214px;height:auto;min-height:52px;min-height:0;padding:5px 10px 5px 5px;border-radius:2px;flex:none;display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:color-mix(in srgb,var(--bg) 12%,transparent);color:var(--bg)}
+.bar button:hover,.bar button:focus-visible{background:color-mix(in srgb,var(--bg) 24%,transparent)}
+.bar .th{width:42px;height:42px;border-radius:2px;overflow:hidden;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 18%,transparent)}
+.bar .th img{width:100%;height:100%;object-fit:cover}.bar .th svg{width:18px;height:18px}
+.bar .th.music{background:color-mix(in srgb,var(--hl) 80%,#fff);color:#3a2a10}
+.bar .nm{display:grid;min-width:0;line-height:1.25}.bar .nm b{font-size:13px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.bar .nm span{font-size:11px;opacity:.7}
+@media (max-width:700px){.bar button{width:calc(50% - 3px)}}
 .insp{position:fixed;z-index:40;width:min(390px,calc(100vw - 24px));background:var(--panel);color:var(--ink);border-radius:2px;box-shadow:0 0 0 1px var(--line),0 28px 60px -20px rgba(20,5,10,.55);padding:14px;display:grid;gap:12px;max-height:calc(100vh - 24px);overflow:auto}
 @media (max-width:700px){.insp{left:0!important;right:0;bottom:0;top:auto!important;width:auto;border-radius:2px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px));padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}}
 .ih{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center}
@@ -668,13 +674,19 @@ function updateBar() {
   const r = sel.getRangeAt(0); lastRange = r.cloneRange();
   bar.innerHTML = '';
   const lbl = document.createElement('span'); lbl.className = 'lbl';
+  bar.classList.remove('has');
   if (!media.size) { lbl.textContent = 'Primeiro adicione fotos, músicas ou vídeos'; bar.append(lbl); }
   else {
-    lbl.textContent = 'Tocar aqui:'; bar.append(lbl);
+    lbl.textContent = 'Ligar a este trecho:'; bar.append(lbl); bar.classList.add('has');
     for (const m of media.values()) {
       const b = document.createElement('button'); b.type = 'button'; b.title = m.name; b.setAttribute('aria-label', LABEL[m.kind] + ': ' + m.name);
-      if (m.kind === 'music') { b.className = 'music'; b.innerHTML = ICON.music; }
-      else { const im = new Image(); im.alt = ''; im.src = m.kind === 'photo' ? m.url : (m.thumb || ''); b.append(im); }
+      const th = document.createElement('span'); th.className = 'th' + (m.kind === 'music' ? ' music' : '');
+      if (m.kind === 'music') th.innerHTML = ICON.music;
+      else { const im = new Image(); im.alt = ''; im.src = m.kind === 'photo' ? m.url : (m.thumb || ''); th.append(im); }
+      const nm = document.createElement('span'); nm.className = 'nm';
+      const t = document.createElement('b'); t.textContent = m.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || m.name;
+      const k = document.createElement('span'); k.textContent = LABEL[m.kind][0].toUpperCase() + LABEL[m.kind].slice(1) + (m.dur ? ' · ' + fmt(m.dur) : '');
+      nm.append(t, k); b.append(th, nm);
       b.addEventListener('pointerdown', e => e.preventDefault());
       b.addEventListener('mousedown', e => e.preventDefault());
       b.addEventListener('click', () => { const s = getSelection(); linkRange(s.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : lastRange, m.id); });
