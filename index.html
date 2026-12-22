@@ -61,6 +61,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 .size{font-size:13px;color:var(--muted);display:grid;gap:6px}.size b{color:var(--ink)}
 .size .warn{color:var(--accent)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts button{padding:10px 8px}
+.collab{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:9px 8px}.collab svg{width:18px;height:18px}.collab[hidden]{display:none}
+.letters{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.letters select{min-width:0;padding:8px 10px;border-radius:2px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600}.letters button{padding:6px 10px;min-height:0}.letters .icon{width:38px;padding:0;display:grid;place-items:center}.letters .icon svg{width:17px;height:17px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .linkbtn{background:none;padding:0;min-height:0;font-weight:500;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
 .fb{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px;margin-top:2px}
 .fbr{display:flex;flex-wrap:wrap;gap:6px}.fbr button{min-height:36px;padding:7px 12px;font-size:13px}.fbr button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -165,6 +168,12 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
 </style>
 <div class="layout">
 <aside class="side">
+  <div class="letters">
+    <label for="letterSel" class="sr">Carta aberta</label>
+    <select id="letterSel" aria-label="Carta aberta"></select>
+    <button type="button" class="ghost" id="newLetter" title="Começar outra carta">+ Nova</button>
+    <button type="button" class="ghost icon" id="delLetter" title="Apagar esta carta" aria-label="Apagar esta carta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+  </div>
   <section class="card grow">
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="Adicionar fotos, músicas e vídeos">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
@@ -182,8 +191,9 @@ details.faq{font-size:13.5px;color:var(--muted)}details.faq summary{cursor:point
   </section>
   <div class="size" id="size"></div>
   <div class="acts"><button class="ghost" id="btnPreview" type="button">Prévia</button><button class="primary" id="btnExport" type="button">Baixar carta</button></div>
+  <button type="button" class="ghost collab" id="collabOpen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 7.5v5M13.5 10h5"/></svg>Editar junto com alguém</button>
   <p class="priv" id="priv">Suas fotos, músicas e vídeos não saem do seu computador. O rascunho fica guardado só neste navegador; “Limpar carta” apaga tudo.</p>
-  <div class="links"><button type="button" class="linkbtn" id="collabOpen" hidden>Mandar para alguém editar junto</button><button type="button" class="linkbtn" id="fbOpen" hidden>Dar uma sugestão</button><button type="button" class="linkbtn" id="supOpen" hidden>Apoiar o projeto</button></div>
+  <div class="links"><button type="button" class="linkbtn" id="fbOpen" hidden>Dar uma sugestão</button><button type="button" class="linkbtn" id="supOpen" hidden>Apoiar o projeto</button></div>
 </aside>
 
 <style>
@@ -452,11 +462,74 @@ const store = {
 let saveT, canSave = false;
 function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveDraft, 700); }
 addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); saveDraft(); } });
-async function saveDraft() {
-  if (!canSave) return;
-  const draft = { v: 1, to: state.to, mark: state.mark, color: state.color, font: state.font, sample: state.sample, html: serialize(false),
+/* several letters: index in 'drafts', each in 'draft:<id>', media blobs in 'blob:<mediaId>' */
+let curId = null, letters = [];
+const newId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function draftSnapshot() {
+  return { v: 1, to: state.to, mark: state.mark, color: state.color, font: state.font, sample: state.sample, html: serialize(false),
     media: [...media.values()].map(m => ({ id: m.id, kind: m.kind, name: m.name, mime: m.mime, dur: m.dur || 0, peaks: m.peaks || null, thumb: m.kind === 'video' ? m.thumb : null })) };
-  try { await store.set('draft', draft); } catch (e) {}
+}
+async function saveDraft() {
+  if (!canSave || !curId) return;
+  try {
+    await store.set('draft:' + curId, draftSnapshot());
+    const e = letters.find(l => l.id === curId); if (e) { e.to = state.to; e.updated = Date.now(); }
+    await store.set('drafts', letters); await store.set('current', curId);
+  } catch (e) {}
+  renderLetters();
+}
+function letterLabel(l) { return ((l.to || '').trim() || 'Carta sem nome') + (l.from === 'link' ? ' (recebida)' : ''); }
+function renderLetters() {
+  const sel = $('#letterSel'); if (!sel) return;
+  sel.innerHTML = '';
+  for (const l of letters) { const o = document.createElement('option'); o.value = l.id; o.textContent = letterLabel(l); sel.append(o); }
+  sel.value = curId || '';
+}
+function unloadLetter() {
+  if (insp) closeInspector();
+  for (const m of media.values()) URL.revokeObjectURL(m.url);
+  media.clear();
+}
+async function loadLetter(d) {
+  Object.assign(state, { to: d.to || '', mark: d.sample ? 'cor' : (d.mark || 'cor'), color: d.color || state.color, font: d.font || state.font, sample: !!d.sample });
+  for (const x of d.media || []) {
+    let blob = null; try { blob = await store.get('blob:' + x.id); } catch (e) {}
+    if (!blob) continue;
+    const m = { id: x.id, kind: x.kind, name: x.name, mime: x.mime, dur: x.dur, peaks: x.peaks, blob, url: URL.createObjectURL(blob) };
+    m.thumb = x.kind === 'photo' ? m.url : x.thumb;
+    media.set(m.id, m);
+  }
+  editor.innerHTML = d.html || '<p><br></p>';
+  $('#to').value = state.to; applyLook(); refreshCues(); renderLibrary();
+}
+async function switchLetter(id) {
+  if (id === curId) return;
+  clearTimeout(saveT); await saveDraft();
+  let d = null; try { d = await store.get('draft:' + id); } catch (e) {}
+  unloadLetter(); curId = id;
+  await loadLetter(d || { v: 1, html: '<p><br></p>', media: [] });
+  await saveDraft();
+}
+async function newLetter() {
+  clearTimeout(saveT); await saveDraft();
+  unloadLetter();
+  curId = newId(); letters.unshift({ id: curId, to: '', updated: Date.now() });
+  await loadLetter({ v: 1, to: '', mark: 'cor', color: state.color, font: state.font, html: '<p><br></p>', media: [] });
+  await saveDraft(); editor.focus();
+  toast('Carta nova. As outras continuam guardadas no menu de cima.');
+}
+async function deleteLetter() {
+  const cur = letters.find(l => l.id === curId);
+  if (!(await ask('<h3>Apagar “' + esc(letterLabel(cur || {})) + '”?</h3><p>O texto e as fotos, músicas e vídeos desta carta somem deste navegador. Links que você já mandou continuam funcionando até expirar.</p>', 'Cancelar', 'Apagar'))) return;
+  const keep = new Set();
+  for (const l of letters) if (l.id !== curId) { try { const d = await store.get('draft:' + l.id); (d && d.media || []).forEach(x => keep.add(x.id)); } catch (e) {} }
+  for (const id of media.keys()) if (!keep.has(id)) store.del('blob:' + id).catch(() => {});
+  try { await store.del('draft:' + curId); } catch (e) {}
+  letters = letters.filter(l => l.id !== curId);
+  unloadLetter(); curId = null;
+  if (letters.length) { const next = letters[0].id; let d = null; try { d = await store.get('draft:' + next); } catch (e) {} curId = next; await loadLetter(d || { media: [] }); }
+  else { curId = newId(); letters = [{ id: curId, to: '', updated: Date.now() }]; await loadLetter({ v: 1, html: '<p><br></p>', media: [] }); }
+  await saveDraft(); toast('Carta apagada.');
 }
 
 /* ---------- media library ---------- */
@@ -1220,18 +1293,24 @@ async function receiveDraft(secret) {
   const n = new DataView(buf, 0, 4).getUint32(0);
   const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   if (meta.kind !== 'remedia-draft') throw new Error('bad');
-  for (const m of media.values()) { URL.revokeObjectURL(m.url); if (canSave) store.del('blob:' + m.id).catch(() => {}); }
-  media.clear();
+  clearTimeout(saveT); await saveDraft();
+  unloadLetter();
+  const tmp = document.createElement('div'); tmp.innerHTML = meta.html || '<p><br></p>';
   let off = 4 + n;
   for (const d of meta.media || []) {
     const blob = new Blob([new Uint8Array(buf, off, d.size)], { type: d.mime }); off += d.size;
-    const m = { id: d.id, kind: d.kind, name: d.name, mime: d.mime, dur: d.dur, peaks: d.peaks, blob, url: URL.createObjectURL(blob) };
+    const nid = 'm' + Date.now().toString(36) + (seq++);
+    tmp.querySelectorAll('.cue[data-id="' + CSS.escape(d.id) + '"]').forEach(c => { c.dataset.id = nid; });
+    const m = { id: nid, kind: d.kind, name: d.name, mime: d.mime, dur: d.dur, peaks: d.peaks, blob, url: URL.createObjectURL(blob) };
     m.thumb = d.kind === 'photo' ? m.url : d.thumb;
     media.set(m.id, m);
     if (canSave) store.set('blob:' + m.id, blob).catch(() => {});
   }
   Object.assign(state, { to: meta.to || '', mark: meta.mark || 'cor', color: meta.color || state.color, font: meta.font || state.font, sample: false });
-  editor.innerHTML = meta.html || '<p><br></p>';
+  editor.innerHTML = tmp.innerHTML;
+  curId = newId(); letters.unshift({ id: curId, to: state.to, updated: Date.now(), from: 'link' });
+  $('#to').value = state.to; applyLook(); refreshCues(); renderLibrary();
+  await saveDraft();
   return true;
 }
 async function shareLetter(blob, name) {
@@ -1349,33 +1428,35 @@ function clearAll() {
 (async () => {
   try { await store.open(); canSave = true; } catch (e) { canSave = false; }
   let draft = null;
-  if (canSave) { try { draft = await store.get('draft'); } catch (e) {} }
+  if (canSave) {
+    try {
+      letters = (await store.get('drafts')) || [];
+      const old = await store.get('draft');
+      if (old && !letters.length) { const id = newId(); await store.set('draft:' + id, old); letters = [{ id, to: old.to || '', updated: Date.now() }]; await store.set('drafts', letters); await store.set('current', id); }
+      if (old) await store.del('draft');
+      curId = (await store.get('current')) || (letters[0] && letters[0].id) || null;
+      if (curId && !letters.find(l => l.id === curId)) curId = letters[0] ? letters[0].id : null;
+      if (curId) draft = await store.get('draft:' + curId);
+    } catch (e) {}
+  }
   if (draft && draft.sample && (draft.media || []).every(d => /^exemplo-/.test(d.name)) && ((draft.media || []).some(d => d.name === 'exemplo-fogos.gif') || !/Olá!/.test(draft.html || ''))) { for (const d of draft.media || []) store.del('blob:' + d.id).catch(() => {}); draft = null; }
   if (draft && draft.v === 1) {
-    Object.assign(state, { to: draft.to || '', mark: draft.sample ? 'cor' : (draft.mark || 'cor'), color: draft.color || state.color, font: draft.font || state.font, sample: !!draft.sample });
-    for (const d of draft.media || []) {
-      let blob = null; try { blob = await store.get('blob:' + d.id); } catch (e) {}
-      if (!blob) continue;
-      const m = { id: d.id, kind: d.kind, name: d.name, mime: d.mime, dur: d.dur, peaks: d.peaks, blob, url: URL.createObjectURL(blob) };
-      m.thumb = d.kind === 'photo' ? m.url : d.thumb;
-      media.set(m.id, m);
-    }
-    editor.innerHTML = draft.html || '<p><br></p>';
+    await loadLetter(draft);
   } else {
     await loadSample();
     if (canSave) for (const m of media.values()) store.set('blob:' + m.id, m.blob).catch(() => {});
+    if (!curId) { curId = newId(); letters.unshift({ id: curId, to: state.to, updated: Date.now() }); }
   }
   const shared = /^#editar=([A-Za-z0-9_-]{22})$/.exec(location.hash);
   if (shared) {
     history.replaceState(null, '', location.pathname + location.search);
-    const mine = !state.sample && editor.textContent.trim().length > 0;
-    const go = !mine || await ask('<h3>Abrir o rascunho que te mandaram?</h3><p>Ele vai substituir a carta que está aberta aqui agora. Se quiser guardar a sua, feche, baixe ou crie um link dela antes e abra o link de novo.</p>', 'Manter a minha', 'Abrir o rascunho');
-    if (go) {
-      if (!SHARE_ON) toast('Não deu para abrir o rascunho neste navegador.');
-      else try { if (await receiveDraft(shared[1])) { toast('Rascunho aberto. Para devolver, use “Mandar para alguém editar junto”.'); track('draft_open'); } } catch (e) { toast('Não consegui abrir o rascunho. Confira a internet e o link.'); }
-      $('#modal').hidden = true;
-    }
+    if (!SHARE_ON) toast('Não deu para abrir o rascunho neste navegador.');
+    else try { if (await receiveDraft(shared[1])) { toast('Rascunho recebido. Ele abriu como uma carta nova; as suas continuam no menu de cima.'); track('draft_open'); } } catch (e) { toast('Não consegui abrir o rascunho. Confira a internet e o link.'); }
   }
+  $('#letterSel').onchange = e => switchLetter(e.target.value);
+  $('#newLetter').onclick = newLetter;
+  $('#delLetter').onclick = deleteLetter;
+  renderLetters();
   $('#to').value = state.to;
   applyLook(); refreshCues(); renderLibrary(); scheduleSave();
 })();
