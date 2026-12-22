@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Re-media</title>
 <meta name="claude:search" content="Editor de cartas com memórias escondidas nas palavras. Você escreve a carta, arrasta fotos, músicas e vídeos, liga cada um a um trecho do texto e corta o pedaço da música ou do vídeo que toca. No fim baixa um único arquivo HTML que abre num envelope e toca as memórias quando a pessoa passa o mouse nas palavras marcadas. Parecido com um cartão de Natal multimídia.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -979,7 +982,7 @@ function buildPage(D) {
   const F = Object.values(FONTS).find(f => f.css === D.fontCss) || FONTS.classica;
   const json = JSON.stringify(D).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const S = 'scr' + 'ipt';
-  return '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(D.to || 'Uma carta para você') + '</title>' +
+  return '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22#8e1f3d%22/%3E%3Crect x=%227%22 y=%2215%22 width=%2250%22 height=%2235%22 rx=%223%22 fill=%22#f6efe4%22/%3E%3Cpath d=%22M7 18 L32 37 L57 18 V15 H7 Z%22 fill=%22#e3d8c6%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%228%22 fill=%22#efb83e%22/%3E%3Ccircle cx=%2230%22 cy=%2234%22 r=%222.6%22 fill=%22#f9d57a%22/%3E%3C/svg%3E"><title>' + esc(D.to || 'Uma carta para você') + '</title>' +
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=' + F.g + '&display=swap">' +
     '<style>html,body{margin:0}' + READER_CSS + '#semjs{font:16px/1.5 -apple-system,system-ui,sans-serif;color:#2a2228;background:#f4ead6;min-height:100vh;box-sizing:border-box;padding:48px 24px;text-align:center}#semjs h1{font:400 26px/1.2 Georgia,serif;margin:0 0 16px}#semjs p{max-width:30em;margin:0 auto 14px}#semjs a{color:#8a1c3c;font-weight:600}</style></head><body>' +
     '<div id="semjs"><h1>' + esc(D.to || 'Uma carta para você') + '</h1><p>Esta carta tem fotos, músicas e vídeos, e a prévia do WhatsApp não consegue abrir.</p><p><b>No iPhone:</b> toque em compartilhar, escolha <b>Salvar em Arquivos</b> e depois abra <a href="https://givemedia.art/abrir">givemedia.art/abrir</a> no Safari.</p><p><b>No computador:</b> baixe o arquivo e dê dois cliques.</p></div><div id="carta"></div>' +
