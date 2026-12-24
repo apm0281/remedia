@@ -37,16 +37,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 <style>
 .layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:24px;max-width:1240px;margin:0 auto;padding-block:16px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
-.envtoggle{display:none}
+.env .envtoggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;padding:0;min-height:32px;font-weight:600;font-size:14px;color:var(--ink);border-radius:0}
+.env .envtoggle svg{width:18px;height:18px;transition:transform .2s}
+.env.open .envtoggle svg{transform:rotate(180deg)}
+.env:not(.open)>:not(.envtoggle){display:none!important}
 @media (max-width:900px){
   .layout{gap:12px;padding-bottom:96px}
   .drop{padding:10px 12px!important}
   .lib{display:flex!important;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
   .lib .mem{flex:0 0 220px;scroll-snap-align:start}
-  .env .envtoggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;padding:0;min-height:32px;font-weight:600;font-size:14px;color:var(--ink);border-radius:0}
-  .env .envtoggle svg{width:18px;height:18px;transition:transform .2s}
-  .env.open .envtoggle svg{transform:rotate(180deg)}
-  .env:not(.open)>:not(.envtoggle){display:none!important}
   .acts{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--bg);padding:10px max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -1px 0 var(--line)}
   .side .priv{display:none}
 }
